@@ -66,7 +66,7 @@ cd96d946a04b6f88cdb2c61fa75ee50e40a89ade24ba80063977f9460209fa87
 shell/.github/workflows/catalog-sync.yml
 981f7954c386de58fdbb00ae451748115cdb8db32a321a679f437cafa8281c36
 shell/.github/workflows/ci.yml
-f7f4d84a694aa0387711afe1b06e6c9666459f55bd4a813389db9163d22da814
+590481f4b95c34d77a9d8c7fb5a74b789334b9c63c1a8e07ddecf7535fcacee4
 shell/.github/workflows/claude-review.yml
 7944613514aab827fc809740e1d70f26af493f95e93b2b4d634b458bacbb1dfc
 shell/.github/workflows/claude-triage.yml
@@ -132,7 +132,7 @@ shell/.github/workflows/native-crash-drill.yml
 shell/.github/workflows/new-user-e2e.yml
 f2b0f6307d8b0361605813850e255853116c97b1aad5012c139d3030b80da6a5
 shell/.github/workflows/ops-watch.yml
-44cd83806196d3f63466c11cadb85665708cba80a75e7183b921dde2c8ab5c50
+f69aa558255c01fdc1b23566a867c856a0dfad6020cb0bce3799dd435d71f4fd
 shell/.github/workflows/org-move-duty.yml
 cd15d959117d47521d9a799d60a99c2f002e402a4b3f5d8428598fc2390a1151
 shell/.github/workflows/owner-page-watch.yml
