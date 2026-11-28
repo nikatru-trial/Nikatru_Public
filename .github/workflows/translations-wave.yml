@@ -23,7 +23,7 @@ on:
         required: false
         default: ''
       accounts:
-        description: 'The accounts to run on, lowest weekly usage first (accounts of tooling/ci/claude-accounts.json). Job i translates on the i-th and is QA''d on the next. Empty = every live account of tooling/ci/claude-accounts.json (an account past its endedOn is never planned, and naming one is refused).'
+        description: 'The accounts to run on, lowest weekly usage first: only the unattended accounts of tooling/ci/claude-accounts.json (unattended.accounts). Job i translates on the i-th and is QA''d on the next. Empty = every live unattended account; naming any other account, or one past its endedOn, is refused.'
         required: false
         default: ''
       force:
@@ -158,6 +158,7 @@ jobs:
       keys: ${{ steps.plan.outputs.keys }}
       translate_model: ${{ steps.plan.outputs.translate_model }}
       qa_model: ${{ steps.plan.outputs.qa_model }}
+      max_parallel: ${{ steps.plan.outputs.max_parallel }}
     steps:
       - name: Check out the private tree (generated)
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -416,7 +417,7 @@ jobs:
       id-token: write
     strategy:
       fail-fast: false
-      max-parallel: 8
+      max-parallel: ${{ fromJSON(needs.plan.outputs.max_parallel) }}
       matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
     steps:
       - name: Check out the private tree (generated)
@@ -600,7 +601,7 @@ jobs:
       id-token: write
     strategy:
       fail-fast: false
-      max-parallel: 8
+      max-parallel: ${{ fromJSON(needs.plan.outputs.max_parallel) }}
       matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
     steps:
       - name: Check out the private tree (generated)
