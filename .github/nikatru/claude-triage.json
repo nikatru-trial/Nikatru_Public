@@ -4,6 +4,7 @@
   "postTimeoutS": 30,
   "prefix": "nikatru-detail-",
   "slots": 32,
+  "earlySlots": 4,
   "sendBudgetS": 360,
   "redLogBudgetS": 240,
   "gate": {

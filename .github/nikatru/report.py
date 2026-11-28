@@ -1416,11 +1416,30 @@ def red_first(keys, prefix, cfg, results):
     return [k for k in keys if red(k)] + [k for k in keys if not red(k)]
 
 
+def early_lane(env, cfg):
+    """red-detail-now-1128 (+7 FAIL-FAST DETAIL): the lane an EARLY per-lane job plans and reports
+    (NIKATRU_LANE, a `job` of the config's lanes), or None for the run's one collect/report pair. A name the config
+    does not list is COVERAGE LOST, never "every lane". PURE."""
+    job = env.get(EARLY_LANE_ENV, '')
+    if not job:
+        return None
+    lane = next((item for item in cfg['lanes'] if item.get('job') == job), None)
+    if lane is None:
+        raise Lost(f'{EARLY_LANE_ENV}={job!r} is not a lane of this config')
+    return lane
+
+
 def plan(env, cfg):
     prefix = run_prefix(cfg, env)
     slots = int(cfg['slots'])
+    lane = early_lane(env, cfg)
+    if lane is not None:
+        # red-detail-now-1128: ONLY that lane's hand-offs, into the early job's own (fewer) slots.
+        slots = int(cfg.get('earlySlots', slots))
+    mine = (lambda k: wanted(k, prefix, cfg)) if lane is None else (
+        lambda k: member_of(k, prefix) is not None and any(f'{member_of(k, prefix)}.'.startswith(p) for p in lane['members']))
     try:
-        keys = red_first([k for k in list_keys(env, prefix) if wanted(k, prefix, cfg)], prefix, cfg, job_results(env))
+        keys = red_first([k for k in list_keys(env, prefix) if mine(k)], prefix, cfg, job_results(env))
     except (urllib.error.URLError, OSError, ValueError, KeyError) as e:
         # The statuses still go out (send runs `if: always()`); only the detail is lost, and said.
         with open(env['GITHUB_OUTPUT'], 'a', encoding='utf-8') as f:
@@ -2249,6 +2268,54 @@ def send(env, cfg, opener=urllib.request.urlopen, clock=time.monotonic):
     return 1 if failed else 0
 
 
+# ── partial: one lane's red detail the minute that lane fails ───────────────
+#
+# red-detail-now-1128 (rows-build-b-1128 LEFT.md "+7 FAIL-FAST DETAIL"; measured: guard-test shards 2 and
+# 11 were red at ~21:22Z on main 1692ca79's run and on #1780's, and their sealed detail reached the private repository
+# only after ci-gate ended). The generator gives every lane of a reporting root an early pair, nikatru-collect-<lane>
+# (no secret: this lane's hand-offs only, `plan` with NIKATRU_LANE) and nikatru-report-<lane>, which runs only when
+# that lane's result is `failure` and sends THIS: the lane's detail with `partial: true`. The bridge then writes the
+# lane's marked COMMENT and never a status (services/gh-bridge/src/report.ts), so ci-gate and every lane status stay the
+# final report's, and that report later rewrites the same marked comment. Advisory by design: it exits 0 whatever the
+# bridge answers (said on a ::warning line), because the final report still carries the same detail; a COVERAGE LOST
+# (no secret, no sha, a lane the config lacks) is exit 2 like every verb.
+EARLY_LANE_ENV = 'NIKATRU_LANE'
+
+
+def partial_body(lane, env, detail):
+    """The /report body of an early lane red: the final report's own build() for `failure`, plus `partial: true`. PURE."""
+    return {**build(lane['context'], 'failure', env, detail), 'partial': True}
+
+
+def partial(env, cfg, opener=urllib.request.urlopen):
+    lane = early_lane(env, cfg)
+    if lane is None:
+        raise Lost(f'{EARLY_LANE_ENV} is not set: an early report names the one lane it carries')
+    url = cfg.get('bridgeUrl')
+    if not url:
+        raise Lost('the config names no bridge URL')
+    secret = env.get('BRIDGE_REPORT_SECRET', '')
+    if not secret:
+        raise Lost('BRIDGE_REPORT_SECRET is not set: no report can be signed')
+    if not SHA.match(env.get('NIKATRU_HEAD_SHA', '')):
+        raise Lost('NIKATRU_HEAD_SHA is not the 40-hex sha the bridge dispatched')
+    details, lost = received_details(env, cfg)
+    detail = details.get(lane['context'], '')
+    if lost or not detail.strip():
+        # PUBLIC log: the context and why, never text of the detail. The final report still carries what there is.
+        print(f"::warning title=early red detail not sent::{lane['context']}: "
+              f"{lost or 'this lane handed over no detail'}; the final report after the gate carries it")
+        return 0
+    status, why = post(url, secret, partial_body(lane, env, detail), cfg['postTimeoutS'], opener, stamp=True,
+                       oidc=lambda: report_token(env, opener))
+    if 200 <= status < 300 or status == 409:
+        print(f"ok {lane['context']} early red detail -> HTTP {status} (a comment only; the statuses stay the final report's)")
+    else:
+        print(f"::warning title=early red detail not sent::{lane['context']}: HTTP {status} ({why}); "
+              'the final report after the gate carries the detail')
+    return 0
+
+
 # ── pr-meta: the gate's live read, by the shell's own copy ──────────────────
 #
 # ⏱ 2026-10-08 · A7-05/A7-06 (system review A7-security-supply). The gate's read of the private PR as it is
@@ -2544,10 +2611,10 @@ def main(argv, env):
             return baseline_seal(env, argv[1])
         if len(argv) == 2 and argv[0] == 'baseline-verify':
             return baseline_verify(env, argv[1])
-        if len(argv) == 2 and argv[0] in ('plan', 'collect', 'send'):
+        if len(argv) == 2 and argv[0] in ('plan', 'collect', 'send', 'partial'):
             cfg = load_config(argv[1])
-            return {'plan': plan, 'collect': collect, 'send': send}[argv[0]](env, cfg)
-        print('usage: report.py handoff | derive | pr-meta | tier | plan <config> | place <key> | collect <config> | send <config> | baseline-keys | baseline-seal <dir> | baseline-verify <dir>', file=sys.stderr)
+            return {'plan': plan, 'collect': collect, 'send': send, 'partial': partial}[argv[0]](env, cfg)
+        print('usage: report.py handoff | derive | pr-meta | tier | plan <config> | place <key> | collect <config> | send <config> | partial <config> | baseline-keys | baseline-seal <dir> | baseline-verify <dir>', file=sys.stderr)
         return 2
     except Lost as e:
         print(f'x COVERAGE LOST - report.py: {e}', file=sys.stderr)
