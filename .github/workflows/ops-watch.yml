@@ -882,6 +882,32 @@ jobs:
           NIKATRU_QUIET_EOF
           NIKATRU_SHELL="${BASH:-bash}"; if command -v cygpath >/dev/null 2>&1; then NIKATRU_SHELL="$(cygpath -w "$NIKATRU_SHELL")"; fi
           node "$GITHUB_WORKSPACE/../.nikatru-shell/quiet-step.mjs" --name ops-watch.heartbeats.40 -- "$NIKATRU_SHELL" -e "$NIKATRU_QUIET"
+      - name: The sign-in proxy Workers' measured p99 CPU fits their ceilings (worker latency)
+        if: ${{ !cancelled() }}
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_READ_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          NIKATRU_QUIET="$(mktemp "${RUNNER_TEMP:-/tmp}/nikatru-step.XXXXXX")"
+          cat > "$NIKATRU_QUIET" <<'NIKATRU_QUIET_EOF'
+          set +e
+          node tooling/ops/check-worker-latency.mjs --read --write
+          code=$?
+          if [ "$code" -eq 0 ]; then
+            node tooling/ops/check-worker-latency.mjs --check
+            code=$?
+          fi
+          set -e
+          if [ "$code" -eq 2 ]; then
+            # NO BACKTICKS ANYWHERE IN THESE STRINGS (see the analytics step above).
+            echo "::error title=Worker latency is UNKNOWN — nothing was measured::The Analytics API could not be read, answered errors, or held no invocation of a sign-in proxy Worker in the window. NOTHING was judged, and that is never a pass. The step log names what could not be read."
+          elif [ "$code" -eq 1 ]; then
+            echo "::error title=A sign-in proxy Worker's CPU ceiling is under 10x its measured p99::The step log names the Worker, its measured p99 CPU and its wrangler limits.cpu_ms. Re-base the ceiling to 10x the measure in its wrangler config."
+          fi
+          exit "$code"
+          NIKATRU_QUIET_EOF
+          NIKATRU_SHELL="${BASH:-bash}"; if command -v cygpath >/dev/null 2>&1; then NIKATRU_SHELL="$(cygpath -w "$NIKATRU_SHELL")"; fi
+          node "$GITHUB_WORKSPACE/../.nikatru-shell/quiet-step.mjs" --name ops-watch.heartbeats.41 -- "$NIKATRU_SHELL" -e "$NIKATRU_QUIET"
       - name: Hand this job's red detail to the report job, sealed (generated)
         id: nikatru-handoff
         if: always()
