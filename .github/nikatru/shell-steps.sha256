@@ -118,7 +118,7 @@ shell/.github/workflows/migrate-platform-db.yml
 shell/.github/workflows/money-sandbox-e2e.yml
 6dca03e1bdf37b83eeb00ae1a2a85f38d76ba1771326a040c6e852d1d4f73138
 shell/.github/workflows/money-sandbox-legs.yml
-3fe0cea1df82ae5071b8b1ef626c1a4a200fcf6e3b42fecef74563d9c0674f05
+63cd7c1075c85038c7d06aa240118de1466425cacbd2636a3ab67758be1cf4e2
 shell/.github/workflows/mutation-proofs.yml
 2e15173989cb7cf7e61e6bdf4bd9bcc3b71e935931a0c9f62e2b1a734d42c3a5
 shell/.github/workflows/name-clearance.yml
