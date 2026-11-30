@@ -64,6 +64,11 @@ on:
         required: false
         default: ''
         type: string
+      shard_slots:
+        description: "ci.yml's leased walk slots, a JSON array; empty walks every rail as one shard."
+        required: false
+        default: ''
+        type: string
     secrets:
       SUPABASE_URL:
         required: false
@@ -347,11 +352,12 @@ jobs:
     name: The sandbox runs this commit, and every test-mode secret is set
     needs: plan
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 30
     environment: sandbox
     outputs:
       rails: ${{ steps.rails.outputs.rails }}
-      matrix: ${{ steps.rails.outputs.matrix || '[{"rail":"none","account":"none","lock":"money-sandbox-noop"}]' }}
+      matrix: ${{ steps.shards.outputs.matrix || steps.rails.outputs.matrix || '[{"rail":"none","account":"none","lock":"money-sandbox-noop"}]' }}
+      shard_origins: ${{ steps.shards.outputs.origins || '{}' }}
       app: ${{ steps.app.outputs.app }}
     steps:
       - name: Check out the private tree (generated)
@@ -468,15 +474,31 @@ jobs:
           echo "$plan"
           echo "Proving: ${plan}" >> "$GITHUB_STEP_SUMMARY"
       - name: Each rail's shard plan (one buyer pair per shard, every leg walked once)
+        id: shards
+        timeout-minutes: 22
         if: needs.plan.outputs.money == 'true'
         env:
           MATRIX: ${{ steps.rails.outputs.matrix }}
           GATE: ${{ vars.MONEY_WALK_SLOTS }}
           RUN_ID: ${{ github.run_id }}
+          SLOTS: ${{ inputs.shard_slots }}
         run: |
           set -euo pipefail
           if [ ! -f tooling/ci/money-rail-shards.mjs ]; then echo "::notice title=Money rail shards::this checkout predates the shard plan: every rail walks once, as before"; exit 0; fi
-          node tooling/ci/money-rail-shards.mjs --rails-json "$MATRIX" --slots-on "$GATE" --run "$RUN_ID" | tee -a "$GITHUB_STEP_SUMMARY"
+          serving='{}'
+          if [ "$GATE" = "on" ] && [ -n "$SLOTS" ]; then
+            # exit 3: a leased slot never served by the deadline, its report written: walk without it (fail-safe).
+            rc=0; node tooling/ci/money-serving-slots.mjs --slots "$SLOTS" --sha "$NIKATRU_SHA" --out "$RUNNER_TEMP/serving-slots.json" || rc=$?
+            [ "$rc" -eq 0 ] || [ "$rc" -eq 3 ] || exit "$rc"
+            serving="$(cat "$RUNNER_TEMP/serving-slots.json")"
+          fi
+          plan="$(node tooling/ci/money-rail-shards.mjs --rails-json "$MATRIX" --slots-on "$GATE" --origins "$serving" --run "$RUN_ID")"
+          printf '%s\n' "$plan" | tee -a "$GITHUB_STEP_SUMMARY"
+          matrix="$(printf '%s\n' "$plan" | sed -n 's/^matrix=//p')"
+          [ -n "$matrix" ] || { echo "::error title=Money rail shards::the planner printed no matrix"; exit 1; }
+          if grep -qx 'sharded=true' <<<"$plan"; then origins="$serving"; else origins='{}'; fi
+          echo "matrix=${matrix}" >> "$GITHUB_OUTPUT"
+          echo "origins=${origins}" >> "$GITHUB_OUTPUT"
       - name: The app the money walk proves (the register's one app)
         id: app
         if: needs.plan.outputs.money == 'true'
@@ -517,7 +539,7 @@ jobs:
     name: Open the sandbox paywall once, before any proof job
     needs: [plan, preflight]
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 25
     environment: sandbox
     steps:
       - name: Check out the private tree (generated)
@@ -637,29 +659,65 @@ jobs:
           if [ "$left" -eq 3 ]; then echo "nothing walks: the switch is left as it is."; exit 0; fi
           if [ "$left" -ne 0 ]; then exit "$left"; fi
           node tooling/e2e/money/sandbox-paywall.mjs --open --unless-superseded --history .money-history --by "$GITHUB_RUN_ID"
+      - name: Open the paywall on each rail shard's walk slot (its own CONFIG_KV)
+        if: needs.plan.outputs.money == 'true'
+        env:
+          SANDBOX_ADMIN_ROUTE_SECRET: ${{ secrets.SANDBOX_ADMIN_ROUTE_SECRET }}
+          ORIGINS: ${{ needs.preflight.outputs.shard_origins || '{}' }}
+        run: |
+          set -uo pipefail
+          if [ "$(printf '%s' "$ORIGINS" | jq 'length')" = "0" ]; then echo "no rail walks as shards: no walk slot's switch is written."; exit 0; fi
+          one() {
+            MONEY_WALK_PLATFORM_ORIGIN="$1" node tooling/e2e/money/sandbox-paywall.mjs --open --unless-superseded --history .money-history --by "$GITHUB_RUN_ID"
+          }
+          pids=""
+          list="$(printf '%s' "$ORIGINS" | jq -r '.[]')" || exit 1
+          for origin in $list; do one "$origin" & pids="$pids $!"; done
+          status=0
+          for p in $pids; do wait "$p" || status=1; done
+          exit "$status"
 
   legs:
-    name: Every money leg on ${{ matrix.rail }} (sandbox)
+    name: Every money leg on ${{ matrix.rail }}${{ matrix.label }} (sandbox)
     needs: [plan, preflight, open-paywall]
     strategy:
       fail-fast: false
-      max-parallel: 2
+      max-parallel: 4
       matrix:
         include: ${{ fromJSON(needs.preflight.outputs.matrix) }}
+    env:
+      MONEY_WALK_PLATFORM_ORIGIN: ${{ matrix.origin || inputs.walk_origin }}
+      MONEY_SHARD: ${{ matrix.shard || 'all' }}
     outputs:
       walked_paddle: ${{ steps.walk.outputs.walked_paddle }}
       walked_razorpay: ${{ steps.walk.outputs.walked_razorpay }}
+      walked_paddle_s1: ${{ steps.walk.outputs.walked_paddle_s1 }}
+      walked_paddle_s2: ${{ steps.walk.outputs.walked_paddle_s2 }}
+      walked_razorpay_s1: ${{ steps.walk.outputs.walked_razorpay_s1 }}
+      walked_razorpay_s2: ${{ steps.walk.outputs.walked_razorpay_s2 }}
       fallbacks_paddle: ${{ steps.walk.outputs.fallbacks_paddle }}
       fallbacks_razorpay: ${{ steps.walk.outputs.fallbacks_razorpay }}
+      fallbacks_paddle_s1: ${{ steps.walk.outputs.fallbacks_paddle_s1 }}
+      fallbacks_paddle_s2: ${{ steps.walk.outputs.fallbacks_paddle_s2 }}
+      fallbacks_razorpay_s1: ${{ steps.walk.outputs.fallbacks_razorpay_s1 }}
+      fallbacks_razorpay_s2: ${{ steps.walk.outputs.fallbacks_razorpay_s2 }}
       minutes_paddle: ${{ steps.stamp.outputs.minutes_paddle }}
       minutes_razorpay: ${{ steps.stamp.outputs.minutes_razorpay }}
       result_paddle: ${{ steps.stamp.outputs.result_paddle }}
       result_razorpay: ${{ steps.stamp.outputs.result_razorpay }}
+      minutes_paddle_s1: ${{ steps.stamp.outputs.minutes_paddle_s1 }}
+      minutes_paddle_s2: ${{ steps.stamp.outputs.minutes_paddle_s2 }}
+      minutes_razorpay_s1: ${{ steps.stamp.outputs.minutes_razorpay_s1 }}
+      minutes_razorpay_s2: ${{ steps.stamp.outputs.minutes_razorpay_s2 }}
+      result_paddle_s1: ${{ steps.stamp.outputs.result_paddle_s1 }}
+      result_paddle_s2: ${{ steps.stamp.outputs.result_paddle_s2 }}
+      result_razorpay_s1: ${{ steps.stamp.outputs.result_razorpay_s1 }}
+      result_razorpay_s2: ${{ steps.stamp.outputs.result_razorpay_s2 }}
     runs-on: ubuntu-24.04
     timeout-minutes: 110
     environment: sandbox
     concurrency:
-      group: ${{ needs.plan.outputs.money == 'true' && format('{0}-run-{1}-{2}', matrix.lock, github.run_id, matrix.rail) || format('money-sandbox-noop-legs-{0}-{1}', github.run_id, matrix.rail) }}
+      group: ${{ needs.plan.outputs.money == 'true' && format('{0}-run-{1}-{2}{3}', matrix.lock, github.run_id, matrix.rail, matrix.sfx) || format('money-sandbox-noop-legs-{0}-{1}', github.run_id, matrix.rail) }}
       cancel-in-progress: false
     permissions:
       contents: read
@@ -853,6 +911,7 @@ jobs:
         timeout-minutes: ${{ matrix.rail == 'razorpay' && 69 || 75 }}
         env:
           RAIL: ${{ matrix.rail }}
+          SFX: ${{ matrix.sfx }}
           RAIL_ACCOUNT: ${{ matrix.account }}
           APP: ${{ needs.preflight.outputs.app }}
           MONEY_EVIDENCE_DIR: ${{ runner.temp }}/money-evidence
@@ -904,21 +963,26 @@ jobs:
           # gets its plans ended before the first leg instead of a red purchase-sandbox.
           node tooling/e2e/money/leftovers.mjs --before-walk --budget-minutes 3 --email-var THROWAWAY_A_EMAIL && MONEY_RAIL="$RAIL" MONEY_CHROME="$chrome" MONEY_CONSENT_LOG="$consent_log" node tooling/e2e/money/rail-bound.mjs --rail "$RAIL" -- node --import "$SPAWN_CEILING" --test-timeout=600000 --test --test-reporter=spec tooling/e2e/money/money-sandbox.spec.mjs || status=1
           # why: the verdict job reads this rail's own key: a proof that never reached this line proved nothing.
-          echo "walked_${RAIL}=true" >> "$GITHUB_OUTPUT"
+          echo "walked_${RAIL}${SFX}=true" >> "$GITHUB_OUTPUT"
           exit "$status"
       - name: This rail's result and minutes (for the proof-job table)
         id: stamp
         if: ${{ (always()) && needs.plan.outputs.money == 'true' && !contains(fromJSON(needs.plan.outputs.held || '[]'), format('{0}-web', matrix.rail)) }}
         env:
           RAIL: ${{ matrix.rail }}
+          SFX: ${{ matrix.sfx }}
           OUTCOME: ${{ steps.walk.outcome }}
         run: |
           m="$(( ($(date +%s) - ${T0:-$(date +%s)}) / 60 ))"
           r="${OUTCOME:-not run}"
-          case "$RAIL" in
+          case "${RAIL}${SFX}" in
             paddle) { echo "minutes_paddle=$m"; echo "result_paddle=$r"; } >> "$GITHUB_OUTPUT" ;;
             razorpay) { echo "minutes_razorpay=$m"; echo "result_razorpay=$r"; } >> "$GITHUB_OUTPUT" ;;
-            *) echo "::error title=Unknown rail::the stamp step has no output key for this rail"; exit 1 ;;
+            paddle_s1) { echo "minutes_paddle_s1=$m"; echo "result_paddle_s1=$r"; } >> "$GITHUB_OUTPUT" ;;
+            paddle_s2) { echo "minutes_paddle_s2=$m"; echo "result_paddle_s2=$r"; } >> "$GITHUB_OUTPUT" ;;
+            razorpay_s1) { echo "minutes_razorpay_s1=$m"; echo "result_razorpay_s1=$r"; } >> "$GITHUB_OUTPUT" ;;
+            razorpay_s2) { echo "minutes_razorpay_s2=$m"; echo "result_razorpay_s2=$r"; } >> "$GITHUB_OUTPUT" ;;
+            *) echo "::error title=Unknown rail::the stamp step has no output key for this rail and shard"; exit 1 ;;
           esac
       - name: End every plan this rail's walk bought, and purge its throwaway (always)
         if: ${{ (always()) && needs.plan.outputs.money == 'true' && !contains(fromJSON(needs.plan.outputs.held || '[]'), format('{0}-web', matrix.rail)) }}
@@ -989,13 +1053,13 @@ jobs:
             if (files.length === 0) out.push(`| ${process.env.RAIL} | no evidence record was written | - |`);
             fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, out.join("\n") + "\n");
           '
-      - name: Store money-sandbox-evidence-${{ matrix.rail }} in the bridge's private home (generated)
+      - name: Store money-sandbox-evidence-${{ matrix.rail }}${{ matrix.sfx }} in the bridge's private home (generated)
         if: ${{ (always()) && needs.plan.outputs.money == 'true' && !contains(fromJSON(needs.plan.outputs.held || '[]'), format('{0}-web', matrix.rail)) && inputs.evidence != 'false' }}
         shell: bash
         working-directory: ${{ github.workspace }}
         env:
           NIKATRU_PATHS: ${{ runner.temp }}/money-evidence/
-          NIKATRU_ARTIFACT_NAME: money-sandbox-evidence-${{ matrix.rail }}
+          NIKATRU_ARTIFACT_NAME: money-sandbox-evidence-${{ matrix.rail }}${{ matrix.sfx }}
           NIKATRU_IF_NO_FILES: error
           NIKATRU_RETENTION_CLASS: release
           BRIDGE_ARTIFACT_SECRET: ${{ secrets.BRIDGE_ARTIFACT_SECRET }}
@@ -1012,13 +1076,13 @@ jobs:
           else
             echo "::warning title=Money leg results::this checkout predates walked.mjs --leg-results: no leg-results record for ${RAIL}-web."
           fi
-      - name: Store money-leg-results-${{ matrix.rail }}-web in the bridge's private home (generated)
+      - name: Store money-leg-results-${{ matrix.rail }}${{ matrix.sfx }}-web in the bridge's private home (generated)
         if: ${{ (always()) && needs.plan.outputs.money == 'true' && !contains(fromJSON(needs.plan.outputs.held || '[]'), format('{0}-web', matrix.rail)) }}
         shell: bash
         working-directory: ${{ github.workspace }}
         env:
           NIKATRU_PATHS: ${{ runner.temp }}/money-leg-results/
-          NIKATRU_ARTIFACT_NAME: money-leg-results-${{ matrix.rail }}-web
+          NIKATRU_ARTIFACT_NAME: money-leg-results-${{ matrix.rail }}${{ matrix.sfx }}-web
           NIKATRU_IF_NO_FILES: warn
           BRIDGE_ARTIFACT_SECRET: ${{ secrets.BRIDGE_ARTIFACT_SECRET }}
           NIKATRU_BRIDGE_ARTIFACT_URL: https://gh-bridge.nikatru.workers.dev/artifact
@@ -1833,7 +1897,7 @@ jobs:
     needs: [plan, preflight, open-paywall, legs, desktop-linux, desktop-windows, apk-android]
     if: always()
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 25
     environment: sandbox
     concurrency:
       group: ${{ needs.plan.outputs.money == 'true' && format('money-sandbox-close-{0}', github.run_id) || format('money-sandbox-noop-close-{0}', github.run_id) }}
@@ -1946,11 +2010,29 @@ jobs:
         env:
           SANDBOX_ADMIN_ROUTE_SECRET: ${{ secrets.SANDBOX_ADMIN_ROUTE_SECRET }}
         run: node tooling/e2e/money/sandbox-paywall.mjs --close --unless-superseded --history .money-history --by "$GITHUB_RUN_ID"
+      - name: Close the paywall on each rail shard's walk slot again
+        if: needs.plan.outputs.money == 'true'
+        env:
+          SANDBOX_ADMIN_ROUTE_SECRET: ${{ secrets.SANDBOX_ADMIN_ROUTE_SECRET }}
+          ORIGINS: ${{ needs.preflight.outputs.shard_origins || '{}' }}
+        run: |
+          set -uo pipefail
+          if [ "$(printf '%s' "$ORIGINS" | jq 'length')" = "0" ]; then echo "no rail walked as shards: no walk slot's switch to close."; exit 0; fi
+          one() {
+            MONEY_WALK_PLATFORM_ORIGIN="$1" node tooling/e2e/money/sandbox-paywall.mjs --close --unless-superseded --history .money-history --by "$GITHUB_RUN_ID"
+          }
+          pids=""
+          list="$(printf '%s' "$ORIGINS" | jq -r '.[]')" || exit 1
+          for origin in $list; do one "$origin" & pids="$pids $!"; done
+          status=0
+          for p in $pids; do wait "$p" || status=1; done
+          exit "$status"
       - name: The proof jobs, their minutes, and which to re-run
         if: ${{ (always()) && needs.plan.outputs.money == 'true' }}
         env:
           NEEDS: ${{ toJSON(needs) }}
           RAILS: ${{ needs.preflight.outputs.rails }}
+          MATRIX: ${{ needs.preflight.outputs.matrix }}
           STARTED: ${{ needs.plan.outputs.started }}
           ATTEMPT: ${{ github.run_attempt }}
         run: node tooling/e2e/money/proof-table.mjs
@@ -2045,6 +2127,7 @@ jobs:
           RESUME: ${{ needs.plan.outputs.resume }}
           UNREQUESTED: ${{ needs.plan.outputs.unrequested || '[]' }}
           RAILS: ${{ needs.preflight.outputs.rails }}
+          MATRIX: ${{ needs.preflight.outputs.matrix }}
           NEEDS: ${{ toJSON(needs) }}
           LINUX: ${{ needs.desktop-linux.outputs.walked }}
           WINDOWS: ${{ needs.desktop-windows.outputs.walked }}
@@ -2075,9 +2158,13 @@ jobs:
           for rail in $rails; do
             if notasked "${rail}-web"; then row "${rail}-web" "not requested (units input)"; continue; fi
             if kept "${rail}-web"; then row "${rail}-web" ""; continue; fi
-            walked="$(printf '%s' "$NEEDS" | jq -r --arg k "walked_${rail}" '.legs.outputs[$k] // ""')"
-            [ -z "$walked" ] && [ "$legs_result" = "success" ] && [ "$wrote" -gt 0 ] && walked="true"
-            [ "$walked" = "true" ] || missing="$missing web-${rail}"
+            keys="$(printf '%s' "${MATRIX:-[]}" | jq -r --arg r "$rail" '[.[] | select(.rail == $r) | "walked_\($r)\(.sfx // "")"] | if length == 0 then ["walked_\($r)"] else . end | join(" ")')"
+            walked="true"
+            for k in $keys; do
+              v="$(printf '%s' "$NEEDS" | jq -r --arg k "$k" '.legs.outputs[$k] // ""')"
+              [ -z "$v" ] && [ "$legs_result" = "success" ] && [ "$wrote" -gt 0 ] && v="true"
+              [ "$v" = "true" ] || { walked="false"; missing="$missing web-${rail}${k#walked_${rail}}"; }
+            done
             row "${rail}-web" "$([ "$walked" = "true" ] && echo success || echo 'not walked')"
           done
           [ -n "$(printf '%s' "$rails" | tr -d ' ')" ] || missing="$missing web (no rail was planned)"

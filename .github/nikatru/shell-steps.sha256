@@ -4,7 +4,7 @@ shell/.github/nikatru/build-platforms.json
 shell/.github/nikatru/catalog-sync.json
 77a32974e18e9bd85a6d2184f8ed866a3d43c5c6585c778df869e1a320338974
 shell/.github/nikatru/ci-deploys.json
-50289a3aa9954ab9a86cfcdb898b068b6c4412d1b052d25043bb1c8234a87d4d
+8fca9b34f8ed8d5384bccdd464d1b74ecde13e5c6323b1b14b5eaa4c889f6f02
 shell/.github/nikatru/ci.json
 4a4bb1a04c200a0c441dbbf4a475c5d502af2ec52d5b872df34506593750a14a
 shell/.github/nikatru/claude-review.json
@@ -66,7 +66,7 @@ shell/.github/workflows/build-platforms.yml
 shell/.github/workflows/catalog-sync.yml
 981f7954c386de58fdbb00ae451748115cdb8db32a321a679f437cafa8281c36
 shell/.github/workflows/ci.yml
-777acd256e8dc88b54abd3fb9c6c49d98bbfee546dd2221261e8950212228392
+94ec9feeacca43f6128139e539a1ed0a9ba57fcbc404af59b292ac1eb4c8f9e5
 shell/.github/workflows/claude-review.yml
 b4d8dcfc9ee95a999c797dfcd599c5d68e9bc8da85e70fc30f3269e0352b89b5
 shell/.github/workflows/claude-triage.yml
@@ -116,9 +116,9 @@ shell/.github/workflows/main-healthy.yml
 shell/.github/workflows/migrate-platform-db.yml
 741ed19defc32a39f9d216d137907de683ada6df9cff245ee4f0c834b44a9d0c
 shell/.github/workflows/money-sandbox-e2e.yml
-6dca03e1bdf37b83eeb00ae1a2a85f38d76ba1771326a040c6e852d1d4f73138
+5462fb998b453c75810c59dae37cef02c4809eb3fa75dcfc469d60f48a3ba8e1
 shell/.github/workflows/money-sandbox-legs.yml
-63cd7c1075c85038c7d06aa240118de1466425cacbd2636a3ab67758be1cf4e2
+5299c3cf76f60e16d4fa96563af4196028a23229c9661a49b92ad7098673b3d8
 shell/.github/workflows/mutation-proofs.yml
 2e15173989cb7cf7e61e6bdf4bd9bcc3b71e935931a0c9f62e2b1a734d42c3a5
 shell/.github/workflows/name-clearance.yml

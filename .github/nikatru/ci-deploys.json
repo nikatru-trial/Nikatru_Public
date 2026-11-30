@@ -52,6 +52,20 @@
       ]
     },
     {
+      "job": "money-slot-1",
+      "context": "ci/money-slot-1",
+      "members": [
+        "deploy-sandbox-unit."
+      ]
+    },
+    {
+      "job": "money-slot-2",
+      "context": "ci/money-slot-2",
+      "members": [
+        "deploy-sandbox-unit."
+      ]
+    },
+    {
       "job": "money-gate",
       "context": "ci/money-gate",
       "members": [

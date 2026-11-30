@@ -732,17 +732,31 @@ jobs:
           NIKATRU_QUIET_EOF
           NIKATRU_SHELL="${BASH:-bash}"; if command -v cygpath >/dev/null 2>&1; then NIKATRU_SHELL="$(cygpath -w "$NIKATRU_SHELL")"; fi
           node "$GITHUB_WORKSPACE/../.nikatru-shell/quiet-step.mjs" --name money-sandbox-e2e.sandbox-slot.3 -- "$NIKATRU_SHELL" -e "$NIKATRU_QUIET"
-      - name: A slot walk waits on no main run (its own scripts)
+      - name: "Walk slot lease: ${{ needs.walk-slot.outputs.slot }}"
         if: needs.walk-slot.outputs.mode == 'slot'
         env:
           SLOT: ${{ needs.walk-slot.outputs.slot }}
         run: |
           NIKATRU_QUIET="$(mktemp "${RUNNER_TEMP:-/tmp}/nikatru-step.XXXXXX")"
           cat > "$NIKATRU_QUIET" <<'NIKATRU_QUIET_EOF'
-          echo "walk slots: this run walks slot ${SLOT}; platform-sandbox and main's legs are not waited on"
+          echo "walk slots: this run walks slot ${SLOT}; platform-sandbox and main's serial legs are not waited on"
           NIKATRU_QUIET_EOF
           NIKATRU_SHELL="${BASH:-bash}"; if command -v cygpath >/dev/null 2>&1; then NIKATRU_SHELL="$(cygpath -w "$NIKATRU_SHELL")"; fi
           node "$GITHUB_WORKSPACE/../.nikatru-shell/quiet-step.mjs" --name money-sandbox-e2e.sandbox-slot.4 -- "$NIKATRU_SHELL" -e "$NIKATRU_QUIET"
+      - name: A slot walk waits for a main run whose rail shards walk on its slot
+        if: needs.walk-slot.outputs.mode == 'slot'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          SLOT: ${{ needs.walk-slot.outputs.slot }}
+          RUN_ID: ${{ github.run_id }}
+        run: |
+          NIKATRU_QUIET="$(mktemp "${RUNNER_TEMP:-/tmp}/nikatru-step.XXXXXX")"
+          cat > "$NIKATRU_QUIET" <<'NIKATRU_QUIET_EOF'
+          if [ ! -f tooling/ci/walk-slot-lease.mjs ]; then echo "main predates walk-slot-lease.mjs: no main run shards on a slot yet, nothing to wait for"; exit 0; fi
+          node tooling/ci/walk-slot-lease.mjs --wait-slot "$SLOT" --run-id "$RUN_ID"
+          NIKATRU_QUIET_EOF
+          NIKATRU_SHELL="${BASH:-bash}"; if command -v cygpath >/dev/null 2>&1; then NIKATRU_SHELL="$(cygpath -w "$NIKATRU_SHELL")"; fi
+          node "$GITHUB_WORKSPACE/../.nikatru-shell/quiet-step.mjs" --name money-sandbox-e2e.sandbox-slot.5 -- "$NIKATRU_SHELL" -e "$NIKATRU_QUIET"
       - name: Store this job's red detail in the bridge's private home (generated)
         if: always()
         continue-on-error: true

@@ -1476,6 +1476,7 @@ jobs:
       actions: read
     outputs:
       superseded: ${{ steps.tip.outputs.superseded }}
+      slots: ${{ steps.lease.outputs.free || '[]' }}
     steps:
       - name: Check out the private tree (generated)
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -1623,6 +1624,30 @@ jobs:
           NIKATRU_QUIET_EOF
           NIKATRU_SHELL="${BASH:-bash}"; if command -v cygpath >/dev/null 2>&1; then NIKATRU_SHELL="$(cygpath -w "$NIKATRU_SHELL")"; fi
           node "$GITHUB_WORKSPACE/../.nikatru-shell/quiet-step.mjs" --name ci.money-walk-tip.5 -- "$NIKATRU_SHELL" -e "$NIKATRU_QUIET"
+      - name: Which walk slots this run's rail shards may take (no branch walk holds them)
+        id: lease
+        if: needs.money-plan.outputs.money == 'true' && steps.tip.outputs.superseded == '' && vars.MONEY_WALK_SLOTS == 'on'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.run_id }}
+        run: |
+          NIKATRU_QUIET="$(mktemp "${RUNNER_TEMP:-/tmp}/nikatru-step.XXXXXX")"
+          cat > "$NIKATRU_QUIET" <<'NIKATRU_QUIET_EOF'
+          node tooling/ci/walk-slot-lease.mjs --free --run-id "$RUN_ID"
+          NIKATRU_QUIET_EOF
+          NIKATRU_SHELL="${BASH:-bash}"; if command -v cygpath >/dev/null 2>&1; then NIKATRU_SHELL="$(cygpath -w "$NIKATRU_SHELL")"; fi
+          node "$GITHUB_WORKSPACE/../.nikatru-shell/quiet-step.mjs" --name ci.money-walk-tip.6 -- "$NIKATRU_SHELL" -e "$NIKATRU_QUIET"
+      - name: "Walk slot lease: ${{ steps.lease.outputs.names || 'none' }}"
+        if: ${{ (success() || (!cancelled() && (github.event.client_payload.event == 'pull_request' && startsWith(github.event.client_payload.ref, 'refs/heads/rehearsal/')) && steps.nikatru-setup-ok.outcome == 'success' && steps.lease.outcome == 'success')) && (steps.lease.outcome == 'success') }}
+        env:
+          NAMES: ${{ steps.lease.outputs.names }}
+        run: |
+          NIKATRU_QUIET="$(mktemp "${RUNNER_TEMP:-/tmp}/nikatru-step.XXXXXX")"
+          cat > "$NIKATRU_QUIET" <<'NIKATRU_QUIET_EOF'
+          echo "walk slots leased by this run's rail shards - ${NAMES:-none}"
+          NIKATRU_QUIET_EOF
+          NIKATRU_SHELL="${BASH:-bash}"; if command -v cygpath >/dev/null 2>&1; then NIKATRU_SHELL="$(cygpath -w "$NIKATRU_SHELL")"; fi
+          node "$GITHUB_WORKSPACE/../.nikatru-shell/quiet-step.mjs" --name ci.money-walk-tip.7 -- "$NIKATRU_SHELL" -e "$NIKATRU_QUIET"
       - name: Hand this job's red detail to the report job, sealed (generated)
         id: nikatru-handoff
         if: always()
@@ -1644,6 +1669,52 @@ jobs:
           key: nikatru-detail-${{ github.run_id }}-${{ github.run_attempt }}-ci.money-walk-tip.${{ strategy.job-index }}
           enableCrossOsArchive: true
 
+  money-slot-1:
+    name: money-slot-1
+    needs: [nikatru-pin, money-plan, money-walk-tip]
+    if: (github.event_name != 'repository_dispatch' || (github.event.client_payload.event == 'push' && github.event.client_payload.ref == 'refs/heads/main') || github.event.client_payload.event == 'pull_request') && (((github.event.client_payload.event || github.event_name) == 'push' || (github.event.client_payload.event || github.event_name) == 'workflow_dispatch') && (github.event.client_payload.ref || 'refs/heads/main') == 'refs/heads/main' && needs.money-walk-tip.outputs.superseded == '')
+    uses: ./.github/workflows/deploy-sandbox-unit.yml
+    with:
+      worker: platform
+      when: ${{ contains(fromJSON(needs.money-walk-tip.outputs.slots || '[]'), '1') && 'always' || 'skip' }}
+      proof: 'true'
+      walk_slot: ${{ contains(fromJSON(needs.money-walk-tip.outputs.slots || '[]'), '1') && '1' || '' }}
+      walk_stamp: ${{ contains(fromJSON(needs.money-walk-tip.outputs.slots || '[]'), '1') && format('{0}-{1}s1', github.run_id, github.run_attempt) || '' }}
+      nikatru_sha: ${{ needs.nikatru-pin.outputs.sha || 'nikatru-pin-did-not-succeed..' }}
+    permissions:
+      contents: read
+      checks: read
+      actions: read
+    secrets:
+      CLOUDFLARE_SANDBOX_WORKERS_TOKEN: ${{ secrets.CLOUDFLARE_SANDBOX_WORKERS_TOKEN }}
+      SANDBOX_ADMIN_ROUTE_SECRET: ${{ secrets.SANDBOX_ADMIN_ROUTE_SECRET }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      PRIVATE_DEPLOY_KEY: ${{ secrets.PRIVATE_DEPLOY_KEY }}
+      NIKATRU_DETAIL_KEY: ${{ secrets.NIKATRU_DETAIL_KEY }}
+
+  money-slot-2:
+    name: money-slot-2
+    needs: [nikatru-pin, money-plan, money-walk-tip]
+    if: (github.event_name != 'repository_dispatch' || (github.event.client_payload.event == 'push' && github.event.client_payload.ref == 'refs/heads/main') || github.event.client_payload.event == 'pull_request') && (((github.event.client_payload.event || github.event_name) == 'push' || (github.event.client_payload.event || github.event_name) == 'workflow_dispatch') && (github.event.client_payload.ref || 'refs/heads/main') == 'refs/heads/main' && needs.money-walk-tip.outputs.superseded == '')
+    uses: ./.github/workflows/deploy-sandbox-unit.yml
+    with:
+      worker: platform
+      when: ${{ contains(fromJSON(needs.money-walk-tip.outputs.slots || '[]'), '2') && 'always' || 'skip' }}
+      proof: 'true'
+      walk_slot: ${{ contains(fromJSON(needs.money-walk-tip.outputs.slots || '[]'), '2') && '2' || '' }}
+      walk_stamp: ${{ contains(fromJSON(needs.money-walk-tip.outputs.slots || '[]'), '2') && format('{0}-{1}s2', github.run_id, github.run_attempt) || '' }}
+      nikatru_sha: ${{ needs.nikatru-pin.outputs.sha || 'nikatru-pin-did-not-succeed..' }}
+    permissions:
+      contents: read
+      checks: read
+      actions: read
+    secrets:
+      CLOUDFLARE_SANDBOX_WORKERS_TOKEN: ${{ secrets.CLOUDFLARE_SANDBOX_WORKERS_TOKEN }}
+      SANDBOX_ADMIN_ROUTE_SECRET: ${{ secrets.SANDBOX_ADMIN_ROUTE_SECRET }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      PRIVATE_DEPLOY_KEY: ${{ secrets.PRIVATE_DEPLOY_KEY }}
+      NIKATRU_DETAIL_KEY: ${{ secrets.NIKATRU_DETAIL_KEY }}
+
   money-gate:
     name: money-gate
     needs: [nikatru-pin, money-plan, money-sandbox, money-walk-tip]
@@ -1652,6 +1723,7 @@ jobs:
     with:
       gate: true
       money: ${{ needs.money-plan.outputs.money }}
+      shard_slots: ${{ needs.money-walk-tip.outputs.slots || '[]' }}
       nikatru_sha: ${{ needs.nikatru-pin.outputs.sha || 'nikatru-pin-did-not-succeed..' }}
     permissions:
       contents: read
@@ -2082,7 +2154,7 @@ jobs:
 
   nikatru-ran:
     name: Fail this run if it ran nothing (generated)
-    needs: [first-pass, lane-workers, lane-guards, lane-sites, lane-apps, lane-build, extensions, as-if-main, ci-gate, platform-db-migrate, deploy-web, money-plan, sandbox-slot, money-sandbox, money-walk-tip, money-gate, deploy-workers, main-only-setup-plan, main-only-setup]
+    needs: [first-pass, lane-workers, lane-guards, lane-sites, lane-apps, lane-build, extensions, as-if-main, ci-gate, platform-db-migrate, deploy-web, money-plan, sandbox-slot, money-sandbox, money-walk-tip, money-slot-1, money-slot-2, money-gate, deploy-workers, main-only-setup-plan, main-only-setup]
     if: (github.event_name != 'repository_dispatch' || (github.event.client_payload.event == 'push' && github.event.client_payload.ref == 'refs/heads/main') || github.event.client_payload.event == 'pull_request') && !cancelled() && github.event_name != 'repository_dispatch'
     runs-on: ubuntu-24.04
     defaults:
@@ -2102,7 +2174,7 @@ jobs:
       - name: Fail when every job of this run was skipped (generated)
         shell: bash
         env:
-          NIKATRU_RESULTS: first-pass=${{ needs.first-pass.result }} lane-workers=${{ needs.lane-workers.result }} lane-guards=${{ needs.lane-guards.result }} lane-sites=${{ needs.lane-sites.result }} lane-apps=${{ needs.lane-apps.result }} lane-build=${{ needs.lane-build.result }} extensions=${{ needs.extensions.result }} as-if-main=${{ needs.as-if-main.result }} ci-gate=${{ needs.ci-gate.result }} platform-db-migrate=${{ needs.platform-db-migrate.result }} deploy-web=${{ needs.deploy-web.result }} money-plan=${{ needs.money-plan.result }} sandbox-slot=${{ needs.sandbox-slot.result }} money-sandbox=${{ needs.money-sandbox.result }} money-walk-tip=${{ needs.money-walk-tip.result }} money-gate=${{ needs.money-gate.result }} deploy-workers=${{ needs.deploy-workers.result }} main-only-setup-plan=${{ needs.main-only-setup-plan.result }} main-only-setup=${{ needs.main-only-setup.result }}
+          NIKATRU_RESULTS: first-pass=${{ needs.first-pass.result }} lane-workers=${{ needs.lane-workers.result }} lane-guards=${{ needs.lane-guards.result }} lane-sites=${{ needs.lane-sites.result }} lane-apps=${{ needs.lane-apps.result }} lane-build=${{ needs.lane-build.result }} extensions=${{ needs.extensions.result }} as-if-main=${{ needs.as-if-main.result }} ci-gate=${{ needs.ci-gate.result }} platform-db-migrate=${{ needs.platform-db-migrate.result }} deploy-web=${{ needs.deploy-web.result }} money-plan=${{ needs.money-plan.result }} sandbox-slot=${{ needs.sandbox-slot.result }} money-sandbox=${{ needs.money-sandbox.result }} money-walk-tip=${{ needs.money-walk-tip.result }} money-slot-1=${{ needs.money-slot-1.result }} money-slot-2=${{ needs.money-slot-2.result }} money-gate=${{ needs.money-gate.result }} deploy-workers=${{ needs.deploy-workers.result }} main-only-setup-plan=${{ needs.main-only-setup-plan.result }} main-only-setup=${{ needs.main-only-setup.result }}
         run: |
           for r in $NIKATRU_RESULTS; do
             if [ "${r#*=}" != skipped ]; then echo "ran: $NIKATRU_RESULTS"; exit 0; fi
@@ -5096,8 +5168,8 @@ jobs:
 
   nikatru-collect-deploys:
     name: Collect the post-gate jobs' red detail, without the report secret (generated)
-    needs: [platform-db-migrate, deploy-web, money-plan, sandbox-slot, money-sandbox, money-walk-tip, money-gate, deploy-workers]
-    if: always() && github.event_name == 'repository_dispatch' && !(needs.platform-db-migrate.result == 'skipped' && needs.deploy-web.result == 'skipped' && needs.money-plan.result == 'skipped' && needs.sandbox-slot.result == 'skipped' && needs.money-sandbox.result == 'skipped' && needs.money-walk-tip.result == 'skipped' && needs.money-gate.result == 'skipped' && needs.deploy-workers.result == 'skipped') && (github.event_name != 'repository_dispatch' || (github.event.client_payload.event == 'push' && github.event.client_payload.ref == 'refs/heads/main') || github.event.client_payload.event == 'pull_request')
+    needs: [platform-db-migrate, deploy-web, money-plan, sandbox-slot, money-sandbox, money-walk-tip, money-slot-1, money-slot-2, money-gate, deploy-workers]
+    if: always() && github.event_name == 'repository_dispatch' && !(needs.platform-db-migrate.result == 'skipped' && needs.deploy-web.result == 'skipped' && needs.money-plan.result == 'skipped' && needs.sandbox-slot.result == 'skipped' && needs.money-sandbox.result == 'skipped' && needs.money-walk-tip.result == 'skipped' && needs.money-slot-1.result == 'skipped' && needs.money-slot-2.result == 'skipped' && needs.money-gate.result == 'skipped' && needs.deploy-workers.result == 'skipped') && (github.event_name != 'repository_dispatch' || (github.event.client_payload.event == 'push' && github.event.client_payload.ref == 'refs/heads/main') || github.event.client_payload.event == 'pull_request')
     runs-on: ubuntu-24.04
     defaults:
       run:
@@ -5125,7 +5197,7 @@ jobs:
         continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
-          NIKATRU_RESULTS: platform-db-migrate=${{ needs.platform-db-migrate.result }} deploy-web=${{ needs.deploy-web.result }} money-plan=${{ needs.money-plan.result }} sandbox-slot=${{ needs.sandbox-slot.result }} money-sandbox=${{ needs.money-sandbox.result }} money-walk-tip=${{ needs.money-walk-tip.result }} money-gate=${{ needs.money-gate.result }} deploy-workers=${{ needs.deploy-workers.result }}
+          NIKATRU_RESULTS: platform-db-migrate=${{ needs.platform-db-migrate.result }} deploy-web=${{ needs.deploy-web.result }} money-plan=${{ needs.money-plan.result }} sandbox-slot=${{ needs.sandbox-slot.result }} money-sandbox=${{ needs.money-sandbox.result }} money-walk-tip=${{ needs.money-walk-tip.result }} money-slot-1=${{ needs.money-slot-1.result }} money-slot-2=${{ needs.money-slot-2.result }} money-gate=${{ needs.money-gate.result }} deploy-workers=${{ needs.deploy-workers.result }}
         run: python3 .github/nikatru/report.py plan .github/nikatru/ci-deploys.json
       - name: Restore hand-off 0 (generated)
         id: nikatru-slot-0
@@ -6096,8 +6168,8 @@ jobs:
 
   nikatru-report-deploys:
     name: Report to the private repository (generated)
-    needs: [platform-db-migrate, deploy-web, money-plan, sandbox-slot, money-sandbox, money-walk-tip, money-gate, deploy-workers, nikatru-collect-deploys]
-    if: always() && github.event_name == 'repository_dispatch' && !(needs.platform-db-migrate.result == 'skipped' && needs.deploy-web.result == 'skipped' && needs.money-plan.result == 'skipped' && needs.sandbox-slot.result == 'skipped' && needs.money-sandbox.result == 'skipped' && needs.money-walk-tip.result == 'skipped' && needs.money-gate.result == 'skipped' && needs.deploy-workers.result == 'skipped') && (github.event_name != 'repository_dispatch' || (github.event.client_payload.event == 'push' && github.event.client_payload.ref == 'refs/heads/main') || github.event.client_payload.event == 'pull_request')
+    needs: [platform-db-migrate, deploy-web, money-plan, sandbox-slot, money-sandbox, money-walk-tip, money-slot-1, money-slot-2, money-gate, deploy-workers, nikatru-collect-deploys]
+    if: always() && github.event_name == 'repository_dispatch' && !(needs.platform-db-migrate.result == 'skipped' && needs.deploy-web.result == 'skipped' && needs.money-plan.result == 'skipped' && needs.sandbox-slot.result == 'skipped' && needs.money-sandbox.result == 'skipped' && needs.money-walk-tip.result == 'skipped' && needs.money-slot-1.result == 'skipped' && needs.money-slot-2.result == 'skipped' && needs.money-gate.result == 'skipped' && needs.deploy-workers.result == 'skipped') && (github.event_name != 'repository_dispatch' || (github.event.client_payload.event == 'push' && github.event.client_payload.ref == 'refs/heads/main') || github.event.client_payload.event == 'pull_request')
     runs-on: ubuntu-24.04
     defaults:
       run:
@@ -6129,7 +6201,7 @@ jobs:
           NIKATRU_P_EVENT: ${{ github.event.client_payload.event }}
           NIKATRU_P_PR: ${{ github.event.client_payload.pr }}
           NIKATRU_P_REF: ${{ github.event.client_payload.ref }}
-          NIKATRU_RESULTS: '{"platform-db-migrate": "${{ needs.platform-db-migrate.result }}", "deploy-web": "${{ needs.deploy-web.result }}", "money-plan": "${{ needs.money-plan.result }}", "sandbox-slot": "${{ needs.sandbox-slot.result }}", "money-sandbox": "${{ needs.money-sandbox.result }}", "money-walk-tip": "${{ needs.money-walk-tip.result }}", "money-gate": "${{ needs.money-gate.result }}", "deploy-workers": "${{ needs.deploy-workers.result }}"}'
+          NIKATRU_RESULTS: '{"platform-db-migrate": "${{ needs.platform-db-migrate.result }}", "deploy-web": "${{ needs.deploy-web.result }}", "money-plan": "${{ needs.money-plan.result }}", "sandbox-slot": "${{ needs.sandbox-slot.result }}", "money-sandbox": "${{ needs.money-sandbox.result }}", "money-walk-tip": "${{ needs.money-walk-tip.result }}", "money-slot-1": "${{ needs.money-slot-1.result }}", "money-slot-2": "${{ needs.money-slot-2.result }}", "money-gate": "${{ needs.money-gate.result }}", "deploy-workers": "${{ needs.deploy-workers.result }}"}'
         run: /usr/bin/python3 -I .github/nikatru/report.py send .github/nikatru/ci-deploys.json
       - name: Report every lane and the gate without detail, as the step above did not run to its end (generated)
         if: always() && steps.send.outputs.reported != 'true'
@@ -6139,7 +6211,7 @@ jobs:
           NIKATRU_P_EVENT: ${{ github.event.client_payload.event }}
           NIKATRU_P_PR: ${{ github.event.client_payload.pr }}
           NIKATRU_P_REF: ${{ github.event.client_payload.ref }}
-          NIKATRU_RESULTS: '{"platform-db-migrate": "${{ needs.platform-db-migrate.result }}", "deploy-web": "${{ needs.deploy-web.result }}", "money-plan": "${{ needs.money-plan.result }}", "sandbox-slot": "${{ needs.sandbox-slot.result }}", "money-sandbox": "${{ needs.money-sandbox.result }}", "money-walk-tip": "${{ needs.money-walk-tip.result }}", "money-gate": "${{ needs.money-gate.result }}", "deploy-workers": "${{ needs.deploy-workers.result }}"}'
+          NIKATRU_RESULTS: '{"platform-db-migrate": "${{ needs.platform-db-migrate.result }}", "deploy-web": "${{ needs.deploy-web.result }}", "money-plan": "${{ needs.money-plan.result }}", "sandbox-slot": "${{ needs.sandbox-slot.result }}", "money-sandbox": "${{ needs.money-sandbox.result }}", "money-walk-tip": "${{ needs.money-walk-tip.result }}", "money-slot-1": "${{ needs.money-slot-1.result }}", "money-slot-2": "${{ needs.money-slot-2.result }}", "money-gate": "${{ needs.money-gate.result }}", "deploy-workers": "${{ needs.deploy-workers.result }}"}'
         run: /usr/bin/python3 -I .github/nikatru/report.py send .github/nikatru/ci-deploys.json
 
   nikatru-collect-money-gate:
@@ -6337,7 +6409,7 @@ jobs:
 
   nikatru-relay:
     name: Start the workflows that follow this run (generated)
-    needs: [nikatru-pin, first-pass, lane-workers, lane-guards, lane-sites, lane-apps, lane-build, extensions, as-if-main, ci-gate, platform-db-migrate, deploy-web, money-plan, sandbox-slot, money-sandbox, money-walk-tip, money-gate, deploy-workers, main-only-setup-plan, main-only-setup, nikatru-ran, nikatru-collect, nikatru-report, nikatru-collect-first-pass, nikatru-report-first-pass, nikatru-collect-lane-workers, nikatru-report-lane-workers, nikatru-collect-lane-guards, nikatru-report-lane-guards, nikatru-collect-lane-sites, nikatru-report-lane-sites, nikatru-collect-lane-apps, nikatru-report-lane-apps, nikatru-collect-lane-build, nikatru-report-lane-build, nikatru-collect-as-if-main, nikatru-report-as-if-main, nikatru-collect-extensions, nikatru-report-extensions, nikatru-collect-main-only-setup-plan, nikatru-report-main-only-setup-plan, nikatru-collect-main-only-setup, nikatru-report-main-only-setup, nikatru-collect-deploys, nikatru-report-deploys, nikatru-collect-money-gate, nikatru-report-money-gate]
+    needs: [nikatru-pin, first-pass, lane-workers, lane-guards, lane-sites, lane-apps, lane-build, extensions, as-if-main, ci-gate, platform-db-migrate, deploy-web, money-plan, sandbox-slot, money-sandbox, money-walk-tip, money-slot-1, money-slot-2, money-gate, deploy-workers, main-only-setup-plan, main-only-setup, nikatru-ran, nikatru-collect, nikatru-report, nikatru-collect-first-pass, nikatru-report-first-pass, nikatru-collect-lane-workers, nikatru-report-lane-workers, nikatru-collect-lane-guards, nikatru-report-lane-guards, nikatru-collect-lane-sites, nikatru-report-lane-sites, nikatru-collect-lane-apps, nikatru-report-lane-apps, nikatru-collect-lane-build, nikatru-report-lane-build, nikatru-collect-as-if-main, nikatru-report-as-if-main, nikatru-collect-extensions, nikatru-report-extensions, nikatru-collect-main-only-setup-plan, nikatru-report-main-only-setup-plan, nikatru-collect-main-only-setup, nikatru-report-main-only-setup, nikatru-collect-deploys, nikatru-report-deploys, nikatru-collect-money-gate, nikatru-report-money-gate]
     if: always() && (github.event_name != 'repository_dispatch' || (github.event.client_payload.event == 'push' && github.event.client_payload.ref == 'refs/heads/main') || github.event.client_payload.event == 'pull_request') && github.event.client_payload.event != 'pull_request'
     runs-on: ubuntu-24.04
     defaults:
