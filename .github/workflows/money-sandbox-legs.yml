@@ -96,6 +96,8 @@ on:
         required: false
       RAZORPAY_TEST_WEBHOOK_SECRET:
         required: false
+      NIKATRU_ANTHROPIC_API_KEY_SANDBOX:
+        required: false
       PRIVATE_DEPLOY_KEY:
         required: true
       NIKATRU_DETAIL_KEY:
@@ -496,9 +498,10 @@ jobs:
           printf '%s\n' "$plan" | tee -a "$GITHUB_STEP_SUMMARY"
           matrix="$(printf '%s\n' "$plan" | sed -n 's/^matrix=//p')"
           [ -n "$matrix" ] || { echo "::error title=Money rail shards::the planner printed no matrix"; exit 1; }
-          if grep -qx 'sharded=true' <<<"$plan"; then origins="$serving"; else origins='{}'; fi
+          if grep -qx 'sharded=true' <<<"$plan"; then origins="$serving"; sharded=true; else origins='{}'; sharded=false; fi
           echo "matrix=${matrix}" >> "$GITHUB_OUTPUT"
           echo "origins=${origins}" >> "$GITHUB_OUTPUT"
+          echo "sharded=${sharded}" >> "$GITHUB_OUTPUT"
       - name: The app the money walk proves (the register's one app)
         id: app
         if: needs.plan.outputs.money == 'true'
@@ -522,6 +525,8 @@ jobs:
           RAZORPAY_TEST_KEY_ID: ${{ secrets.RAZORPAY_TEST_KEY_ID }}
           RAZORPAY_TEST_KEY_SECRET: ${{ secrets.RAZORPAY_TEST_KEY_SECRET }}
           RAZORPAY_TEST_WEBHOOK_SECRET: ${{ secrets.RAZORPAY_TEST_WEBHOOK_SECRET }}
+          NIKATRU_ANTHROPIC_API_KEY_SANDBOX: ${{ secrets.NIKATRU_ANTHROPIC_API_KEY_SANDBOX }}
+          MONEY_SHARDED: ${{ steps.shards.outputs.sharded }}
         run: |
           set +e
           node tooling/e2e/money/preflight.mjs --secrets "$RAIL_INPUT"

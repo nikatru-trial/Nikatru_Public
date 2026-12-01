@@ -66,7 +66,7 @@ shell/.github/workflows/build-platforms.yml
 shell/.github/workflows/catalog-sync.yml
 981f7954c386de58fdbb00ae451748115cdb8db32a321a679f437cafa8281c36
 shell/.github/workflows/ci.yml
-94ec9feeacca43f6128139e539a1ed0a9ba57fcbc404af59b292ac1eb4c8f9e5
+ead0332c59259bddbccfe58eed1e80604166fd1e72b818a77b47fad202a65eef
 shell/.github/workflows/claude-review.yml
 b4d8dcfc9ee95a999c797dfcd599c5d68e9bc8da85e70fc30f3269e0352b89b5
 shell/.github/workflows/claude-triage.yml
@@ -116,9 +116,9 @@ shell/.github/workflows/main-healthy.yml
 shell/.github/workflows/migrate-platform-db.yml
 741ed19defc32a39f9d216d137907de683ada6df9cff245ee4f0c834b44a9d0c
 shell/.github/workflows/money-sandbox-e2e.yml
-5462fb998b453c75810c59dae37cef02c4809eb3fa75dcfc469d60f48a3ba8e1
+a2a12fb2136ff51d93ca5c5aeb11089f3a2fda97c582c73e7957f3f0237bba31
 shell/.github/workflows/money-sandbox-legs.yml
-5299c3cf76f60e16d4fa96563af4196028a23229c9661a49b92ad7098673b3d8
+1c738f07ed05be5f12ebfcf5ea599fdf6706d6591fa2c49db73485d4df6aa4b5
 shell/.github/workflows/mutation-proofs.yml
 2e15173989cb7cf7e61e6bdf4bd9bcc3b71e935931a0c9f62e2b1a734d42c3a5
 shell/.github/workflows/name-clearance.yml
