@@ -52,6 +52,16 @@
 //     green; any other event, or any other name, leaves the step as it was. It reaches the root's own jobs only (a
 //     workflow's env does not pass into a called workflow). Cases: tooling/ci/test/quiet-step-red-drill.test.mjs.
 //
+//   · THE EVIDENCE LINE (lane live-events-runner-1130, IMP-R14; ops-watch run 46372074253's live-rail-config step printed only
+//     `ok …`, so a row whose closes is "the next run prints the Razorpay read-back line" could not be read from a GREEN run): a
+//     line the command prints starting EVIDENCE_PREFIX (`::nikatru-evidence::`, a machine prefix no ordinary line hits by
+//     accident) is printed on the public log as `EVIDENCE: …`, GREEN or red, just above the step's one line. Only CLOSED-LIST
+//     words (EVIDENCE_WORDS) and numbers reach it: any other token (a message, URL, id, path, value or secret) prints as
+//     `unlisted`, the way a money door word prints only when it is on its closed list. Each line is cut to EVIDENCE_MAX_CHARS, at most
+//     EVIDENCE_MAX_LINES of them (the rest counted on one line). It is the ONE proof line a tool a row cites prints
+//     (live-rail-config, check-jwks-error-rate, check-edge-shield, money-reconcile): counts, days, bounds and verdicts, never a
+//     value. Cases: tooling/ci/test/quiet-step-evidence.test.mjs.
+//
 //   node tooling/ci/quiet-step.mjs --name <name> [--public] -- <cmd> [args...]
 //   node tooling/ci/quiet-step.mjs --name <name> [--public] --default-shell <script-file>
 //
@@ -78,6 +88,58 @@ export const STEP_NAME = /^[A-Za-z0-9][A-Za-z0-9._()-]{0,99}$/;
 export const PUBLIC_PREFIX = '::nikatru-public::';
 /** A line a script hands to the private detail on purpose, green or red: its text, masked. */
 export const DETAIL_PREFIX = '::nikatru-detail::';
+/** A tool's proof line (header, THE EVIDENCE LINE): a machine prefix ordinary output cannot hit by accident. What follows it
+ *  reaches the PUBLIC log only as closed-list words and numbers (evidenceLines); the line as printed stays in the private log. */
+export const EVIDENCE_PREFIX = '::nikatru-evidence::';
+/** What the public log shows in front of a step's proof line. */
+export const EVIDENCE_SHOWN = 'EVIDENCE:';
+/** The one word an off-list token becomes: the shape of the line survives, its text never does. */
+export const EVIDENCE_UNLISTED = 'unlisted';
+export const EVIDENCE_MAX_LINES = 20;
+export const EVIDENCE_MAX_CHARS = 300;
+/** THE CLOSED LIST (header): every word a proof line may carry onto the public log, lower case. A tool name, a rail name, a
+ *  verdict or a unit: never a value. A word that is not here prints as EVIDENCE_UNLISTED, so a tool that wants a new word adds
+ *  it here, in review, and its test (quiet-step-evidence.test.mjs) pins each cited tool's every line shape to zero unlisted. */
+export const EVIDENCE_WORDS = Object.freeze([
+  // the cited tools
+  'live-rail-config', 'check-jwks-error-rate', 'check-edge-shield', 'money-reconcile',
+  // the rails they name (pinned to live-rail-config.mjs RAILS and money-reconcile.mjs RAILS by the test)
+  'paddle', 'razorpay', 'razorpay-worker', 'razorpay-ledger', 'apple-iap', 'play-billing',
+  // verdicts, units and joiners
+  'exit', 'ok', 'miss', 'not', 'no', 'none', 'read', 'unread', 'read-back', 'asked', 'checked', 'of', 'served', 'plan(s)', 'equal',
+  'differ', 'rail', 'route(s)', 'probe(s)', 'shielded', 'unanswered', 'release', 'pinned', 'any', 'before', 'probe', 'day(s)',
+  'judged', 'bound', '5xx', '5xx/day', 'stale', 'starts/day', 'worst', 'most', 'finding(s)', 'coverage', 'lost', 'evidence', '(excused)',
+  '·', '=',
+]);
+const EVIDENCE_WORD_SET = new Set(EVIDENCE_WORDS);
+/** A number a proof line may carry: a count (<= 7 digits, so no id or account number rides as a "count"), a share, a ratio
+ *  of two counts, a UTC day. Nothing else that is all digits. */
+const EVIDENCE_NUMBER = [/^\d{1,7}$/, /^\d{1,3}\.\d{2}%$/, /^\d{1,7}\/\d{1,7}$/, /^\d{4}-\d{2}-\d{2}$/];
+/** PURE. One proof line's public text: each whitespace-separated token kept only when it is on EVIDENCE_WORDS (any case) or an
+ *  EVIDENCE_NUMBER, after one trailing `,` `:` or `;`; anything else, a message, a URL, a path, an id, a secret, becomes
+ *  EVIDENCE_UNLISTED. There is no text left to mask or redact: nothing free is quoted. */
+export function evidenceText(line) {
+  return String(line ?? '')
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((tok) => {
+      const m = /^(.*?)([,:;]?)$/s.exec(tok);
+      const word = m[1];
+      const ok = EVIDENCE_WORD_SET.has(word.toLowerCase()) || EVIDENCE_NUMBER.some((re) => re.test(word));
+      return ok ? `${word}${m[2]}` : EVIDENCE_UNLISTED;
+    })
+    .join(' ');
+}
+/** PURE. The public lines for a step's proof lines (each the text after EVIDENCE_PREFIX): closed words and numbers only
+ *  (evidenceText), each <= EVIDENCE_MAX_CHARS, at most EVIDENCE_MAX_LINES, and one more line counting what was cut. */
+export function evidenceLines(lines) {
+  const out = lines.slice(0, EVIDENCE_MAX_LINES).map((l) => {
+    const t = `${EVIDENCE_SHOWN} ${evidenceText(l)}`;
+    return t.length > EVIDENCE_MAX_CHARS ? `${t.slice(0, EVIDENCE_MAX_CHARS - 1)}…` : t;
+  });
+  if (lines.length > EVIDENCE_MAX_LINES) out.push(`${EVIDENCE_SHOWN} ${lines.length - EVIDENCE_MAX_LINES} more line(s) cut`);
+  return out;
+}
 /** ⏱ 2026-11-07 · the forced-red drill (header): the step name a `workflow_dispatch` run's `red_drill` input names. */
 export const RED_DRILL_ENV = 'NIKATRU_RED_DRILL';
 export const RED_DRILL_BANNER = 'RED DRILL: forced red by the dispatch input red_drill. The command itself exited 0; the tail below is its real output.';
@@ -658,6 +720,7 @@ export async function runQuiet(opts, io = {}) {
   const log = createWriteStream(logPath);
   const added = [];
   const notes = [];
+  const evidence = [];
   let pending = '';
   const scan = (chunk) => {
     pending += chunk.toString('utf8');
@@ -668,6 +731,8 @@ export async function runQuiet(opts, io = {}) {
       if (m) {
         added.push(m[1]);
         say(`${l}\n`);
+      } else if (l.startsWith(EVIDENCE_PREFIX)) {
+        evidence.push(l.slice(EVIDENCE_PREFIX.length));
       } else if (l.startsWith(DETAIL_PREFIX)) {
         notes.push(l.slice(DETAIL_PREFIX.length).replace(/\r$/, ''));
       } else if (opts.public && l.startsWith(PUBLIC_PREFIX)) {
@@ -722,6 +787,8 @@ export async function runQuiet(opts, io = {}) {
   if (pending !== '') scan('\n');
   await new Promise((r) => log.end(r));
   const ms = Date.now() - started;
+  // THE EVIDENCE LINE (header): printed whatever the verdict, closed-list words and numbers only.
+  if (evidence.length) for (const l of evidenceLines(evidence)) say(`${l}\n`);
   // ⏱ 2026-11-07 · the forced-red drill (header): a green step the drill names goes red; a red one stays as it is.
   const drill = code === 0 && isRedDrill(env, opts.name);
   if (drill) return redStep({ opts, code: 1, logPath, summaryPath, runnerTemp, work, env, added, resultsDir, say, drill, notes });
