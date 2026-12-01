@@ -43,6 +43,13 @@
       ]
     },
     {
+      "job": "cloudflare-usage",
+      "context": "ops-watch/cloudflare-usage",
+      "members": [
+        "ops-watch.cloudflare-usage."
+      ]
+    },
+    {
       "job": "worker-source-drift",
       "context": "ops-watch/worker-source-drift",
       "members": [
