@@ -958,16 +958,18 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           NIKATRU_ARTIFACTS_RUN: ${{ needs.plan.outputs.import_run }}
         run: node tooling/ops/run-artifact-names.mjs --out "$RUNNER_TEMP/nikatru-run-artifacts-legs-5.json"
-      - name: Restore every wave-*-qa hand-off of the prior run (generated)
+      - name: Restore every wave-*-qa hand-off of the prior run, in bounded batches (generated)
         id: nikatru-restore-5
         if: ${{ needs.plan.outputs.import_run != '' }}
-        timeout-minutes: 6
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
-        with:
-          pattern: nikatru-handoff-wave-*-qa
-          path: .nikatru-handoff/legs-5
-          run-id: ${{ needs.plan.outputs.import_run }}
-          github-token: ${{ github.token }}
+        timeout-minutes: 10
+        shell: bash
+        working-directory: ${{ github.workspace }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NIKATRU_ARTIFACTS_RUN: ${{ needs.plan.outputs.import_run }}
+          NIKATRU_ARTIFACTS_PATTERN: nikatru-handoff-wave-*-qa
+          NIKATRU_HANDOFF_LEGS: .nikatru-handoff/legs-5
+        run: node tooling/ops/prior-legs-download.mjs
       - name: Unseal and place each wave-*-qa hand-off of the prior run (generated)
         id: nikatru-unseal-5
         if: ${{ (needs.plan.outputs.import_run != '') && steps.nikatru-restore-5.outcome == 'success' }}
