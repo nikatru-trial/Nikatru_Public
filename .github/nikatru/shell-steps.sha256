@@ -72,7 +72,7 @@ b4d8dcfc9ee95a999c797dfcd599c5d68e9bc8da85e70fc30f3269e0352b89b5
 shell/.github/workflows/claude-triage.yml
 963ec656f25973ec2d1bd368283b2e469023fc04723b8352718b853d9f9f06d3
 shell/.github/workflows/codeql-unit.yml
-35c521522a464703d8241bc5dc4a280d15c8af6cf850d199d2df1a249ffa89da
+391718b64b7b4b1cbbcb1191440bbb20c80d6389145b865ca059e50dc1e95aad
 shell/.github/workflows/codeql.yml
 598063d4e762c6bfa4b1acaff46f36b67226bf51be8e3aade58bd4e302d07a21
 shell/.github/workflows/deploy-sandbox-unit.yml
