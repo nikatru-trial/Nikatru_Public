@@ -5,7 +5,7 @@ env:
 
 name: Translations wave
 
-run-name: "${{ (github.event.schedule || github.event.inputs.worker_slot) && '[slot] ' || '[hand] ' }}Translations wave${{ inputs.families && format(' · families {0}', inputs.families) || '' }}${{ inputs.keys && format(' · keys {0}', inputs.keys) || '' }}${{ inputs.max_units && inputs.max_units != '0' && format(' · max {0} units', inputs.max_units) || '' }}${{ inputs.accounts && format(' · accounts {0}', inputs.accounts) || '' }}${{ inputs.force && ' · forced' || '' }}${{ inputs.dry_run && ' · dry run' || '' }}"
+run-name: "${{ (github.event.schedule || github.event.inputs.worker_slot) && '[slot] ' || '[hand] ' }}Translations wave${{ inputs.families && format(' · families {0}', inputs.families) || '' }}${{ inputs.keys && format(' · keys {0}', inputs.keys) || '' }}${{ inputs.max_units && inputs.max_units != '0' && format(' · max {0} units', inputs.max_units) || '' }}${{ inputs.accounts && format(' · accounts {0}', inputs.accounts) || '' }}${{ inputs.force && ' · forced' || '' }}${{ inputs.dry_run && ' · dry run' || '' }}${{ inputs.import_run && format(' · import run {0}', inputs.import_run) || '' }}"
 
 on:
   workflow_dispatch:
@@ -36,6 +36,10 @@ on:
         required: false
         type: boolean
         default: false
+      import_run:
+        description: 'Import-only: the run id of a finished run of THIS workflow whose QA hand-offs to import at the current sha (no translate, no QA). Empty = a normal wave.'
+        required: false
+        default: ''
 
 concurrency:
   group: translations-wave-${{ (github.event.client_payload.event || github.event_name) == 'pull_request' && (github.event.client_payload.pr || github.event.client_payload.ref || 'refs/heads/main') || github.run_id }}
@@ -159,6 +163,7 @@ jobs:
       translate_model: ${{ steps.plan.outputs.translate_model }}
       qa_model: ${{ steps.plan.outputs.qa_model }}
       max_parallel: ${{ steps.plan.outputs.max_parallel }}
+      import_run: ${{ steps.plan.outputs.import_run }}
     steps:
       - name: Check out the private tree (generated)
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -262,6 +267,7 @@ jobs:
           WAVE_ACCOUNTS: ${{ inputs.accounts }}
           WAVE_FORCE: ${{ inputs.force }}
           WAVE_DRY_RUN: ${{ inputs.dry_run }}
+          WAVE_IMPORT_RUN: ${{ inputs.import_run }}
           GH_TOKEN: ${{ github.token }}
         run: |
           NIKATRU_QUIET="$(mktemp "${RUNNER_TEMP:-/tmp}/nikatru-step.XXXXXX")"
@@ -798,7 +804,7 @@ jobs:
   import:
     name: Import, retire the auto-rulings, propose the train
     needs: [nikatru-pin, plan, qa]
-    if: ${{ !cancelled() && needs.plan.outputs.fire == 'true' }}
+    if: ${{ !cancelled() && (needs.plan.outputs.fire == 'true' || needs.plan.outputs.import_run != '') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 105
     concurrency:
@@ -861,6 +867,8 @@ jobs:
         env:
           NIKATRU_DETAIL_KEY: ${{ secrets.NIKATRU_DETAIL_KEY }}
           NIKATRU_HANDOFF_KEY_FILE: ${{ github.workspace }}/../.nikatru-shell/handoff.key
+          NIKATRU_PRIOR_HANDOFF_KEY_FILE: ${{ github.workspace }}/../.nikatru-shell/prior-handoff.key
+          NIKATRU_PRIOR_RUN_ID: ${{ needs.plan.outputs.import_run }}
         run: |
           rm -rf ../.nikatru-shell
           mv .nikatru-shell/.github/nikatru ../.nikatru-shell
@@ -908,6 +916,7 @@ jobs:
           NIKATRU_PR: ${{ github.event.client_payload.pr }}
       - name: List this run's artifacts, to name a single flattened wave-*-qa hand-off (generated)
         id: nikatru-names-4
+        if: ${{ needs.plan.outputs.import_run == '' }}
         timeout-minutes: 6
         continue-on-error: true
         shell: bash
@@ -917,6 +926,7 @@ jobs:
         run: node tooling/ops/run-artifact-names.mjs --out "$RUNNER_TEMP/nikatru-run-artifacts-legs-4.json"
       - name: Restore every wave-*-qa hand-off of this run (generated)
         id: nikatru-restore-4
+        if: ${{ needs.plan.outputs.import_run == '' }}
         timeout-minutes: 6
         continue-on-error: true
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
@@ -925,7 +935,7 @@ jobs:
           path: .nikatru-handoff/legs-4
       - name: Unseal and place each wave-*-qa hand-off (generated)
         id: nikatru-unseal-4
-        if: ${{ (success()) && steps.nikatru-restore-4.outcome == 'success' }}
+        if: ${{ (needs.plan.outputs.import_run == '') && steps.nikatru-restore-4.outcome == 'success' }}
         shell: bash
         working-directory: ${{ github.workspace }}
         env:
@@ -936,6 +946,41 @@ jobs:
           NIKATRU_TO: ${{ runner.temp }}/wave-in
           NIKATRU_HANDOFF_FLAT: 'false'
           NIKATRU_RUN_NAMES: ${{ runner.temp }}/nikatru-run-artifacts-legs-4.json
+        run: node tooling/ci/shell-handoff.mjs unseal-legs
+      - name: List the prior run's artifacts, to name a single flattened wave-*-qa hand-off (generated)
+        id: nikatru-names-5
+        if: ${{ needs.plan.outputs.import_run != '' }}
+        timeout-minutes: 6
+        continue-on-error: true
+        shell: bash
+        working-directory: ${{ github.workspace }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NIKATRU_ARTIFACTS_RUN: ${{ needs.plan.outputs.import_run }}
+        run: node tooling/ops/run-artifact-names.mjs --out "$RUNNER_TEMP/nikatru-run-artifacts-legs-5.json"
+      - name: Restore every wave-*-qa hand-off of the prior run (generated)
+        id: nikatru-restore-5
+        if: ${{ needs.plan.outputs.import_run != '' }}
+        timeout-minutes: 6
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          pattern: nikatru-handoff-wave-*-qa
+          path: .nikatru-handoff/legs-5
+          run-id: ${{ needs.plan.outputs.import_run }}
+          github-token: ${{ github.token }}
+      - name: Unseal and place each wave-*-qa hand-off of the prior run (generated)
+        id: nikatru-unseal-5
+        if: ${{ (needs.plan.outputs.import_run != '') && steps.nikatru-restore-5.outcome == 'success' }}
+        shell: bash
+        working-directory: ${{ github.workspace }}
+        env:
+          NIKATRU_PRIOR_HANDOFF_KEY_FILE: ${{ github.workspace }}/../.nikatru-shell/prior-handoff.key
+          NIKATRU_HANDOFF_LEGS: .nikatru-handoff/legs-5
+          NIKATRU_HANDOFF_LEG: '^wave-[A-Za-z0-9._-]+-qa$'
+          NIKATRU_HANDOFF_RUN: ${{ needs.plan.outputs.import_run }}
+          NIKATRU_TO: ${{ runner.temp }}/wave-in
+          NIKATRU_HANDOFF_FLAT: 'false'
+          NIKATRU_RUN_NAMES: ${{ runner.temp }}/nikatru-run-artifacts-legs-5.json
         run: node tooling/ci/shell-handoff.mjs unseal-legs
       - name: Verify every answer against its packet and QA, import, render, retire the auto-rulings
         id: import
@@ -949,7 +994,7 @@ jobs:
           node tooling/i18n/wave/import.mjs --in "$RUNNER_TEMP/wave-in" --today "$(date -u +%F)"
           NIKATRU_QUIET_EOF
           NIKATRU_SHELL="${BASH:-bash}"; if command -v cygpath >/dev/null 2>&1; then NIKATRU_SHELL="$(cygpath -w "$NIKATRU_SHELL")"; fi
-          node "$GITHUB_WORKSPACE/../.nikatru-shell/quiet-step.mjs" --name translations-wave.import.4 --public -- "$NIKATRU_SHELL" -e "$NIKATRU_QUIET"
+          node "$GITHUB_WORKSPACE/../.nikatru-shell/quiet-step.mjs" --name translations-wave.import.5 --public -- "$NIKATRU_SHELL" -e "$NIKATRU_QUIET"
       - name: Propose the translations train into main (pull request)
         if: ${{ steps.import.outputs.count != '0' && needs.plan.outputs.dry_run != 'true' }}
         timeout-minutes: 5
@@ -961,7 +1006,7 @@ jobs:
           NIKATRU_PROPOSE_MESSAGE: |
             Translations train ${{ github.run_id }}: the wave from main (subscription, Actions)
 
-            Translated and QA'd by different Claude subscription sessions in translations-wave.yml run ${{ github.run_id }}; imported by translate.mjs's import step; ${{ steps.import.outputs.owed }} unit(s) still owed.
+            Translated and QA'd by different Claude subscription sessions in translations-wave.yml run ${{ needs.plan.outputs.import_run || github.run_id }}; imported by translate.mjs's import step in run ${{ github.run_id }}; ${{ steps.import.outputs.owed }} unit(s) still owed.
           NIKATRU_PROPOSE_BODY: |
             Rows: none - machine-written translations train; translate.mjs's import step and the train guards grade it.
 
@@ -976,7 +1021,7 @@ jobs:
           node tooling/ops/bridge-propose.mjs
           NIKATRU_QUIET_EOF
           NIKATRU_SHELL="${BASH:-bash}"; if command -v cygpath >/dev/null 2>&1; then NIKATRU_SHELL="$(cygpath -w "$NIKATRU_SHELL")"; fi
-          node "$GITHUB_WORKSPACE/../.nikatru-shell/quiet-step.mjs" --name translations-wave.import.5 -- "$NIKATRU_SHELL" -e "$NIKATRU_QUIET"
+          node "$GITHUB_WORKSPACE/../.nikatru-shell/quiet-step.mjs" --name translations-wave.import.6 -- "$NIKATRU_SHELL" -e "$NIKATRU_QUIET"
       - name: Nothing to propose
         if: ${{ steps.import.outputs.count == '0' || needs.plan.outputs.dry_run == 'true' }}
         timeout-minutes: 1
@@ -989,7 +1034,7 @@ jobs:
           echo "translations-wave: nothing proposed (count $WAVE_COUNT, dry run $WAVE_DRY_RUN)"
           NIKATRU_QUIET_EOF
           NIKATRU_SHELL="${BASH:-bash}"; if command -v cygpath >/dev/null 2>&1; then NIKATRU_SHELL="$(cygpath -w "$NIKATRU_SHELL")"; fi
-          node "$GITHUB_WORKSPACE/../.nikatru-shell/quiet-step.mjs" --name translations-wave.import.6 -- "$NIKATRU_SHELL" -e "$NIKATRU_QUIET"
+          node "$GITHUB_WORKSPACE/../.nikatru-shell/quiet-step.mjs" --name translations-wave.import.7 -- "$NIKATRU_SHELL" -e "$NIKATRU_QUIET"
       - name: Store this job's red detail in the bridge's private home (generated)
         if: always()
         continue-on-error: true

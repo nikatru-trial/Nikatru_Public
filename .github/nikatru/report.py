@@ -701,6 +701,12 @@ def baseline_key(master):
 # NIKATRU_VITALS_KEY_FILE — the master itself is never in a step that reads the handed-over state.
 VITALS_INFO = b'nikatru-store-vitals-state'
 VITALS_KEY_FILE_VAR = 'NIKATRU_VITALS_KEY_FILE'
+# Lead ruling shell:rs1-sealed-legs-1202 (lane fixfirst-wave-import-1202): an import-only re-run unseals ANOTHER run's
+# sealed legs, which that run sealed under ITS run_handoff_key. The staging step (before any private code) derives that
+# key from the master and the run id the job hands it (gen-public-shell.mjs PRIOR_RUN_ID_EXPR: the plan job's checked
+# output, never a free input) into this file; only the generated unseal of that run's legs reads it.
+PRIOR_HANDOFF_KEY_FILE_VAR = 'NIKATRU_PRIOR_HANDOFF_KEY_FILE'
+PRIOR_RUN_ID_VAR = 'NIKATRU_PRIOR_RUN_ID'
 
 
 def derived_baseline_key(env):
@@ -843,8 +849,9 @@ def derive(env):
     handoff_out = env.get('NIKATRU_HANDOFF_KEY_FILE', '')
     baseline_out = env.get(BASELINE_KEY_FILE_VAR, '')
     vitals_out = env.get(VITALS_KEY_FILE_VAR, '')
-    if not out and not handoff_out and not baseline_out and not vitals_out:
-        raise Lost(f'none of NIKATRU_DETAIL_KEY_FILE, NIKATRU_HANDOFF_KEY_FILE, {BASELINE_KEY_FILE_VAR}, {VITALS_KEY_FILE_VAR} is set: nowhere to put a run key')
+    prior_out = env.get(PRIOR_HANDOFF_KEY_FILE_VAR, '')
+    if not out and not handoff_out and not baseline_out and not vitals_out and not prior_out:
+        raise Lost(f'none of NIKATRU_DETAIL_KEY_FILE, NIKATRU_HANDOFF_KEY_FILE, {BASELINE_KEY_FILE_VAR}, {VITALS_KEY_FILE_VAR}, {PRIOR_HANDOFF_KEY_FILE_VAR} is set: nowhere to put a run key')
     master = env.get('NIKATRU_DETAIL_KEY', '')
     if not master:
         print('-- derive: NIKATRU_DETAIL_KEY is not set; this job hands nothing over')
@@ -869,6 +876,17 @@ def derive(env):
         print(f'::add-mask::{key}')
         _write_key(vitals_out, key)
         print('ok derive: the store-vitals state key')
+    if prior_out:
+        prior = env.get(PRIOR_RUN_ID_VAR, '')
+        if prior == '':
+            print('-- derive: no prior run named (not an import-only re-run); no prior hand-off key')
+        elif prior == env.get('GITHUB_RUN_ID', ''):
+            raise Lost(f'{PRIOR_RUN_ID_VAR} {prior!r} is this run: a prior-run key is never this run\'s')
+        else:
+            key = run_handoff_key(master, prior)
+            print(f'::add-mask::{key}')
+            _write_key(prior_out, key)
+            print(f'ok derive: the artifact hand-off key of prior run {prior}')
     return 0
 
 
