@@ -103,6 +103,10 @@ export const EVIDENCE_MAX_CHARS = 300;
 export const EVIDENCE_WORDS = Object.freeze([
   // the cited tools
   'live-rail-config', 'check-jwks-error-rate', 'check-edge-shield', 'money-reconcile',
+  'check-prod-provenance',
+  // its exit-2 causes (check-prod-provenance.mjs LOOK_CAUSES, pinned by prod-provenance-could-not-look.test.mjs)
+  'could-not-look', 'credential', 'point-read', 'table-rule', 'd1-read', 'migration-history', 'attestation', 'release-lane', 'walk',
+  'github-read', 'register', 'crash', 'unclassified',
   // the rails they name (pinned to live-rail-config.mjs RAILS and money-reconcile.mjs RAILS by the test)
   'paddle', 'razorpay', 'razorpay-worker', 'razorpay-ledger', 'apple-iap', 'play-billing',
   // verdicts, units and joiners
