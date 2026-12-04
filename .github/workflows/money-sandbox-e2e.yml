@@ -5,7 +5,7 @@ env:
 
 name: Money sandbox E2E
 
-run-name: "${{ !(inputs.private_pr) && ((github.event.schedule || github.event.inputs.worker_slot) && '[slot] ' || '[hand] ') || !(inputs.private_ref) && '[pr] ' || startsWith(inputs.private_ref, 'refs/heads/rehearsal/') && '[rehearsal] ' || startsWith(inputs.private_ref, 'refs/heads/club/') && '[club] ' || startsWith(inputs.private_ref, 'refs/heads/train/') && '[club] ' || startsWith(inputs.private_ref, 'refs/heads/integ/') && '[club] ' || startsWith(inputs.private_ref, 'refs/heads/land/club-') && '[club] ' || startsWith(inputs.private_ref, 'refs/heads/renovate/') && '[bot] ' || startsWith(inputs.private_ref, 'refs/heads/dependabot/') && '[bot] ' || '[single] ' }}Money sandbox E2E${{ inputs.rail && format(' · rail {0}', inputs.rail) || '' }}${{ inputs.gate_mode && format(' · gate {0}', inputs.gate_mode) || '' }}${{ inputs.resume_of && format(' · resume of {0}', inputs.resume_of) || '' }}${{ inputs.fault_inject && format(' · planted fault {0}', inputs.fault_inject) || '' }}${{ inputs.units && format(' · units {0}', inputs.units) || '' }}${{ inputs.worker_slot && format(' [worker slot {0}]', inputs.worker_slot) || '' }}${{ inputs.private_pr && format(' — branch proof {0} (PR #{1})', inputs.private_ref, inputs.private_pr) || '' }}"
+run-name: "${{ !(inputs.private_pr) && ((github.event.schedule || github.event.inputs.worker_slot) && '[slot] ' || '[hand] ') || !(inputs.private_ref) && '[pr] ' || startsWith(inputs.private_ref, 'refs/heads/rehearsal/') && '[rehearsal] ' || startsWith(inputs.private_ref, 'refs/heads/club/') && '[club] ' || startsWith(inputs.private_ref, 'refs/heads/train/') && '[club] ' || startsWith(inputs.private_ref, 'refs/heads/integ/') && '[club] ' || startsWith(inputs.private_ref, 'refs/heads/land/club-') && '[club] ' || startsWith(inputs.private_ref, 'refs/heads/renovate/') && '[bot] ' || startsWith(inputs.private_ref, 'refs/heads/dependabot/') && '[bot] ' || '[single] ' }}Money sandbox E2E${{ inputs.rail && format(' · rail {0}', inputs.rail) || '' }}${{ inputs.gate_mode && format(' · gate {0}', inputs.gate_mode) || '' }}${{ inputs.resume_of && format(' · resume of {0}', inputs.resume_of) || '' }}${{ inputs.fault_inject && format(' · planted fault {0}', inputs.fault_inject) || '' }}${{ inputs.units && format(' · units {0}', inputs.units) || '' }}${{ inputs.paywall_open && format(' · paywall open {0}', inputs.paywall_open) || '' }}${{ inputs.worker_slot && format(' [worker slot {0}]', inputs.worker_slot) || '' }}${{ inputs.private_pr && format(' — branch proof {0} (PR #{1})', inputs.private_ref, inputs.private_pr) || '' }}"
 
 on:
   workflow_dispatch:
@@ -49,6 +49,11 @@ on:
         type: string
       units:
         description: "A branch proof only: a comma list of proof units to walk (the names: tooling/ci/money-walk-plan.mjs unitTokens, from the leg register; an unknown one is refused and the list printed); the rest are skipped, each with a notice. Empty walks every unit."
+        required: false
+        default: ''
+        type: string
+      paywall_open:
+        description: "Empty: the weekly plan. kv: the CONFIG_KV override. committed: the walked app's committed paywall.enabled true, built into the sandbox bundle."
         required: false
         default: ''
         type: string
@@ -221,6 +226,7 @@ jobs:
     outputs:
       sha: ${{ steps.verdict.outputs.sha }}
       attempt: ${{ github.run_attempt }}
+      paywall_open: ${{ steps.paywall-open.outputs.paywall_open }}
     steps:
       - name: Check out the private tree (generated)
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -338,6 +344,20 @@ jobs:
           NIKATRU_QUIET_EOF
           NIKATRU_SHELL="${BASH:-bash}"; if command -v cygpath >/dev/null 2>&1; then NIKATRU_SHELL="$(cygpath -w "$NIKATRU_SHELL")"; fi
           node "$GITHUB_WORKSPACE/../.nikatru-shell/quiet-step.mjs" --name money-sandbox-e2e.gate.5 --public -- "$NIKATRU_SHELL" -e "$NIKATRU_QUIET"
+      - name: Plan the paywall open path (main's copy)
+        id: paywall-open
+        working-directory: .gate-main
+        env:
+          PAYWALL_OPEN_REQUESTED: ${{ inputs.paywall_open }}
+          WORKER_SLOT: ${{ inputs.worker_slot }}
+        run: |
+          NIKATRU_QUIET="$(mktemp "${RUNNER_TEMP:-/tmp}/nikatru-step.XXXXXX")"
+          cat > "$NIKATRU_QUIET" <<'NIKATRU_QUIET_EOF'
+          set -euo pipefail
+          if [ -f tooling/ci/sandbox-committed-paywall.mjs ]; then node tooling/ci/sandbox-committed-paywall.mjs --plan; else echo "paywall_open=kv" >> "$GITHUB_OUTPUT"; echo "main has no sandbox-committed-paywall.mjs: the paywall opens by the CONFIG_KV override."; fi
+          NIKATRU_QUIET_EOF
+          NIKATRU_SHELL="${BASH:-bash}"; if command -v cygpath >/dev/null 2>&1; then NIKATRU_SHELL="$(cygpath -w "$NIKATRU_SHELL")"; fi
+          node "$GITHUB_WORKSPACE/../.nikatru-shell/quiet-step.mjs" --name money-sandbox-e2e.gate.6 -- "$NIKATRU_SHELL" -e "$NIKATRU_QUIET"
       - name: Store this job's red detail in the bridge's private home (generated)
         if: always()
         continue-on-error: true
@@ -959,6 +979,7 @@ jobs:
       platform_db_name: ${{ needs.ephemeral-db.outputs.name }}
       walk_slot: ${{ needs.sandbox-slot.outputs.slot }}
       walk_stamp: ${{ needs.sandbox-slot.outputs.stamp }}
+      paywall_open: ${{ needs.gate.outputs.paywall_open || 'kv' }}
       nikatru_sha: ${{ needs.gate.outputs.sha || 'nikatru-pin-did-not-succeed..' }}
     permissions:
       contents: read
@@ -984,6 +1005,7 @@ jobs:
       units: ${{ inputs.units }}
       gate_attempt: ${{ needs.gate.outputs.attempt }}
       walk_origin: ${{ needs.deploy.outputs.walk_origin }}
+      paywall_open: ${{ needs.gate.outputs.paywall_open || 'kv' }}
       evidence: ${{ (github.event.client_payload.ref || inputs.private_ref || 'refs/heads/main') == 'refs/heads/main' && 'true' || 'false' }}
       nikatru_sha: ${{ needs.gate.outputs.sha || 'nikatru-pin-did-not-succeed..' }}
     permissions:

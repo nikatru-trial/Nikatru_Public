@@ -68,6 +68,11 @@ on:
         required: false
         default: ''
         type: string
+      paywall_open:
+        description: "'kv' (default) or 'committed': build the walked app's committed paywall.enabled true into the platform-sandbox bundle (sandbox only)."
+        required: false
+        default: 'kv'
+        type: string
     outputs:
       walk_origin:
         description: "The walk slot's platform origin this deploy put the build on; empty for platform-sandbox."
@@ -472,6 +477,17 @@ jobs:
           NK_EPHEMERAL_PLATFORM_DB: ${{ inputs.platform_db }}
         working-directory: .sandbox-main
         run: node tooling/ci/sandbox-deploy-preflight.mjs --tree .. --main . --history . --triggers-pinned && node tooling/ci/assert-sandbox-migrations.mjs --main . --tree ..
+      - name: Build the committed paywall variant into the sandbox bundle (main's copy, sandbox only)
+        if: needs.workers.outputs.platform == 'true' && inputs.paywall_open == 'committed'
+        working-directory: .sandbox-main
+        run: node tooling/ci/sandbox-committed-paywall.mjs --write --tree "$GITHUB_WORKSPACE" --env sandbox
+      - name: A paywall open path is kv or committed
+        if: needs.workers.outputs.platform == 'true' && inputs.paywall_open != 'committed' && inputs.paywall_open != 'kv' && inputs.paywall_open != ''
+        env:
+          PAYWALL_OPEN: ${{ inputs.paywall_open }}
+        run: |
+          echo "::error title=Sandbox deploy refused::paywall_open is '$PAYWALL_OPEN', not kv or committed; nothing was built or deployed."
+          exit 1
       - name: Bundle platform-sandbox with no token in the environment
         if: needs.workers.outputs.platform == 'true'
         working-directory: services/platform

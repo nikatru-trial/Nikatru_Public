@@ -64,6 +64,11 @@ on:
         required: false
         default: ''
         type: string
+      paywall_open:
+        description: "'kv' (default) or 'committed': the path sandbox-paywall.mjs opens, ensures and closes the walked app's paywall by."
+        required: false
+        default: 'kv'
+        type: string
       shard_slots:
         description: "ci.yml's leased walk slots, a JSON array; empty walks every rail as one shard."
         required: false
@@ -652,6 +657,7 @@ jobs:
       - name: Open the paywall on the SANDBOX Worker only
         if: needs.plan.outputs.money == 'true'
         env:
+          PAYWALL_OPEN: ${{ inputs.paywall_open }}
           SANDBOX_ADMIN_ROUTE_SECRET: ${{ secrets.SANDBOX_ADMIN_ROUTE_SECRET }}
           RAILS: ${{ needs.preflight.outputs.rails }}
           RESUMED: ${{ needs.plan.outputs.held }}
@@ -663,7 +669,7 @@ jobs:
           node tooling/ci/money-walk-plan.mjs --units-left --rails "$RAILS" --resumed "$RESUMED" || left=$?
           if [ "$left" -eq 3 ]; then echo "nothing walks: the switch is left as it is."; exit 0; fi
           if [ "$left" -ne 0 ]; then exit "$left"; fi
-          node tooling/e2e/money/sandbox-paywall.mjs --open --unless-superseded --history .money-history --by "$GITHUB_RUN_ID"
+          node tooling/e2e/money/sandbox-paywall.mjs --open --unless-superseded --history .money-history --by "$GITHUB_RUN_ID" --path "${PAYWALL_OPEN:-kv}"
       - name: Open the paywall on each rail shard's walk slot (its own CONFIG_KV)
         if: needs.plan.outputs.money == 'true'
         env:
@@ -904,9 +910,10 @@ jobs:
       - name: Ensure the paywall is open on the SANDBOX Worker only (no write while it is served open)
         if: needs.plan.outputs.money == 'true' && !contains(fromJSON(needs.plan.outputs.held || '[]'), format('{0}-web', matrix.rail))
         env:
+          PAYWALL_OPEN: ${{ inputs.paywall_open }}
           SANDBOX_ADMIN_ROUTE_SECRET: ${{ secrets.SANDBOX_ADMIN_ROUTE_SECRET }}
         timeout-minutes: 15
-        run: node tooling/e2e/money/sandbox-paywall.mjs --ensure-open --unless-superseded --history .money-history --by "$GITHUB_RUN_ID"
+        run: node tooling/e2e/money/sandbox-paywall.mjs --ensure-open --unless-superseded --history .money-history --by "$GITHUB_RUN_ID" --path "${PAYWALL_OPEN:-kv}"
       - name: The harness, the sandbox Worker and the pinned commit are one commit
         if: needs.plan.outputs.money == 'true' && !contains(fromJSON(needs.plan.outputs.held || '[]'), format('{0}-web', matrix.rail))
         run: node tooling/e2e/money/preflight.mjs --one-commit "$NIKATRU_SHA"
@@ -1300,8 +1307,9 @@ jobs:
         timeout-minutes: 15
         if: success() && !cancelled() && needs.plan.outputs.money == 'true' && needs.preflight.result == 'success' && needs.open-paywall.result == 'success' && !contains(fromJSON(needs.plan.outputs.held || '[]'), 'desktop-linux')
         env:
+          PAYWALL_OPEN: ${{ inputs.paywall_open }}
           SANDBOX_ADMIN_ROUTE_SECRET: ${{ secrets.SANDBOX_ADMIN_ROUTE_SECRET }}
-        run: node tooling/e2e/money/sandbox-paywall.mjs --ensure-open --unless-superseded --history .money-history --by "$GITHUB_RUN_ID"
+        run: node tooling/e2e/money/sandbox-paywall.mjs --ensure-open --unless-superseded --history .money-history --by "$GITHUB_RUN_ID" --path "${PAYWALL_OPEN:-kv}"
       - name: The harness, the sandbox Worker and the pinned commit are one commit
         if: success() && !cancelled() && needs.plan.outputs.money == 'true' && needs.preflight.result == 'success' && needs.open-paywall.result == 'success' && !contains(fromJSON(needs.plan.outputs.held || '[]'), 'desktop-linux')
         run: node tooling/e2e/money/preflight.mjs --one-commit "$NIKATRU_SHA"
@@ -1568,8 +1576,9 @@ jobs:
         timeout-minutes: 15
         if: success() && !cancelled() && needs.plan.outputs.money == 'true' && needs.preflight.result == 'success' && needs.open-paywall.result == 'success' && !contains(fromJSON(needs.plan.outputs.held || '[]'), 'desktop-windows')
         env:
+          PAYWALL_OPEN: ${{ inputs.paywall_open }}
           SANDBOX_ADMIN_ROUTE_SECRET: ${{ secrets.SANDBOX_ADMIN_ROUTE_SECRET }}
-        run: node tooling/e2e/money/sandbox-paywall.mjs --ensure-open --unless-superseded --history .money-history --by "$GITHUB_RUN_ID"
+        run: node tooling/e2e/money/sandbox-paywall.mjs --ensure-open --unless-superseded --history .money-history --by "$GITHUB_RUN_ID" --path "${PAYWALL_OPEN:-kv}"
       - name: The harness, the sandbox Worker and the pinned commit are one commit
         if: success() && !cancelled() && needs.plan.outputs.money == 'true' && needs.preflight.result == 'success' && needs.open-paywall.result == 'success' && !contains(fromJSON(needs.plan.outputs.held || '[]'), 'desktop-windows')
         run: node tooling/e2e/money/preflight.mjs --one-commit "$NIKATRU_SHA"
@@ -1842,8 +1851,9 @@ jobs:
         timeout-minutes: 15
         if: success() && !cancelled() && needs.plan.outputs.money == 'true' && needs.preflight.result == 'success' && needs.open-paywall.result == 'success' && !contains(fromJSON(needs.plan.outputs.held || '[]'), 'apk-android')
         env:
+          PAYWALL_OPEN: ${{ inputs.paywall_open }}
           SANDBOX_ADMIN_ROUTE_SECRET: ${{ secrets.SANDBOX_ADMIN_ROUTE_SECRET }}
-        run: node tooling/e2e/money/sandbox-paywall.mjs --ensure-open --unless-superseded --history .money-history --by "$GITHUB_RUN_ID"
+        run: node tooling/e2e/money/sandbox-paywall.mjs --ensure-open --unless-superseded --history .money-history --by "$GITHUB_RUN_ID" --path "${PAYWALL_OPEN:-kv}"
       - name: The harness, the sandbox Worker and the pinned commit are one commit
         if: success() && !cancelled() && needs.plan.outputs.money == 'true' && needs.preflight.result == 'success' && needs.open-paywall.result == 'success' && !contains(fromJSON(needs.plan.outputs.held || '[]'), 'apk-android')
         run: node tooling/e2e/money/preflight.mjs --one-commit "$NIKATRU_SHA"
@@ -2013,8 +2023,9 @@ jobs:
       - name: Close the sandbox paywall again
         if: needs.plan.outputs.money == 'true'
         env:
+          PAYWALL_OPEN: ${{ inputs.paywall_open }}
           SANDBOX_ADMIN_ROUTE_SECRET: ${{ secrets.SANDBOX_ADMIN_ROUTE_SECRET }}
-        run: node tooling/e2e/money/sandbox-paywall.mjs --close --unless-superseded --history .money-history --by "$GITHUB_RUN_ID"
+        run: node tooling/e2e/money/sandbox-paywall.mjs --close --unless-superseded --history .money-history --by "$GITHUB_RUN_ID" --path "${PAYWALL_OPEN:-kv}"
       - name: Close the paywall on each rail shard's walk slot again
         if: needs.plan.outputs.money == 'true'
         env:

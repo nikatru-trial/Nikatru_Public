@@ -381,6 +381,7 @@ jobs:
           node docs/platform/digilocker/app/bin/render-apps.mjs
           rm -f sites/_shared/_data/apps.json
           node tooling/sites/generate-apps-data.mjs
+          node tooling/sites/gen-rosca-terms.mjs
           rm -f catalog/apps-landing.json
           node tooling/sites/generate-landing-payload.mjs
           node tooling/sites/gen-auth-mail.mjs
