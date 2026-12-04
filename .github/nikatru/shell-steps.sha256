@@ -68,7 +68,7 @@ shell/.github/workflows/catalog-sync.yml
 shell/.github/workflows/ci.yml
 ead0332c59259bddbccfe58eed1e80604166fd1e72b818a77b47fad202a65eef
 shell/.github/workflows/claude-review.yml
-b4d8dcfc9ee95a999c797dfcd599c5d68e9bc8da85e70fc30f3269e0352b89b5
+793bb17f3317dddffffa6240396bf21134c3f257212d8d06bb38919de137217f
 shell/.github/workflows/claude-triage.yml
 963ec656f25973ec2d1bd368283b2e469023fc04723b8352718b853d9f9f06d3
 shell/.github/workflows/codeql-unit.yml
