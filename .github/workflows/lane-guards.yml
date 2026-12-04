@@ -1756,6 +1756,7 @@ jobs:
           GLITCHTIP_READ_TOKEN: ${{ secrets.GLITCHTIP_READ_TOKEN }}
           GLITCHTIP_TOKEN: ${{ (github.event.client_payload.event || github.event_name) != 'pull_request' && secrets.GLITCHTIP_TOKEN || '' }}
           NIKATRU_TIMER_READ_BY_OPS_WATCH: '1'
+          NIKATRU_OPS_REGISTER_READ_DEADLINE_S: '150'
           BRIDGE_READ_SECRET: ${{ (github.event.client_payload.event || github.event_name) != 'pull_request' && secrets.BRIDGE_READ_SECRET || '' }}
           BRIDGE_OPS_SECRET: ${{ (github.event.client_payload.event || github.event_name) != 'pull_request' && secrets.BRIDGE_OPS_SECRET || '' }}
           NIKATRU_BRIDGE_OPS_URL: ${{ (github.event.client_payload.event || github.event_name) != 'pull_request' && 'https://gh-bridge.nikatru.workers.dev/ops' || '' }}
