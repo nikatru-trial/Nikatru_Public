@@ -59,7 +59,7 @@ verdict back to that repository. It is generated: a pull request here is not how
   `BRIDGE_ARTIFACT_SECRET` (signs a private artifact upload; held only by the private-artifact
   steps), plus what each workflow reads.
 
-## Workflows (64)
+## Workflows (65)
 
 - `apple-expiry-write.yml`
 - `artifact-drill.yml`
@@ -111,6 +111,7 @@ verdict back to that repository. It is generated: a pull request here is not how
 - `review-crawl.yml`
 - `rollback.yml`
 - `shell-rehearsal.yml` — reports `shell-rehearsal`
+- `sitting-paywall.yml`
 - `status-page.yml`
 - `store-billing.yml`
 - `store-screenshots.yml`

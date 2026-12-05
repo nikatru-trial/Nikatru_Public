@@ -155,6 +155,8 @@ shell/.github/workflows/rollback.yml
 85cd31193d6a0eb30a6295923f2a5e511fc6b41cc7643abd3fa48d177f2efebd
 shell/.github/workflows/shell-rehearsal.yml
 486d0e33d5323b34931d43481ae8a179cae88b7932e7858e676494b2672b5f1d
+shell/.github/workflows/sitting-paywall.yml
+dc2c255b1362fea895bb124e06083674c817541bfa7205a7393f71cc32bf42e1
 shell/.github/workflows/status-page.yml
 3ff5ab580766e7727516fd2c7b3a6c270263bcabe226e1d6cf3d5abcf51858a2
 shell/.github/workflows/store-billing.yml
@@ -184,4 +186,4 @@ shell/.github/workflows/update-goldens.yml
 shell/.github/workflows/web-preview.yml
 a43c5ac45eb4fe08b2bdaaa7dfc14c12828e7cbdc37b473567d87bd2c61fcbda
 shell/README.md
-9358ea037985888d660a767bbff6e5be993fef08c1b9501c193524b4ec6bc484
+c0921b147cab7a3331e8f5a1e66292439976d05877b5fb1427d8be0ba5b80617
