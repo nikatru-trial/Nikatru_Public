@@ -477,6 +477,7 @@ jobs:
           PROOF_SHA: ${{ needs.gate.outputs.sha }}
           WORKER_SLOT: ${{ inputs.worker_slot }}
           GATE_MODE: ${{ inputs.gate_mode }}
+          PRIVATE_PR: ${{ inputs.private_pr }}
         run: |
           NIKATRU_QUIET="$(mktemp "${RUNNER_TEMP:-/tmp}/nikatru-step.XXXXXX")"
           cat > "$NIKATRU_QUIET" <<'NIKATRU_QUIET_EOF'
