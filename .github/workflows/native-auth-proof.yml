@@ -1358,13 +1358,31 @@ jobs:
           cat > "$NIKATRU_QUIET" <<'NIKATRU_QUIET_EOF'
           set -euo pipefail
           # why the level: the refusal probe is HTTP only and the same at every runtime: the targetSdk cell runs it.
+          set +e
           if [ "$LEVEL" != minSdk ]; then
-            node tooling/e2e/native_auth_proof.mjs --app "$APP" --target ios --log "$E2E_PROOF_LOG" --expect-refusal
+            node tooling/e2e/native_auth_proof.mjs --app "$APP" --target ios --log "$E2E_PROOF_LOG" --expect-refusal 2>&1 | tee "${RUNNER_TEMP}/nk-refusal-probe.out"
+            probe=${PIPESTATUS[0]}
+            set -e
+            # why: the probe line keeps its pinned shape (native-device-levels.test.mjs); its red is recorded from its output.
+            if [ "$probe" -ne 0 ]; then node tooling/ci/red-finding.mjs --step native-auth-proof.ios-probe --exit "$probe" --output "${RUNNER_TEMP}/nk-refusal-probe.out"; exit "$probe"; fi
           fi
-          node tooling/e2e/native_auth_proof.mjs --app "$APP" --target ios --device "$SIM" --log "$E2E_PROOF_LOG" --callback --sign-in token --pending-flows "$PENDING_FLOWS"
+          set +e
+          node tooling/e2e/native_auth_proof.mjs --app "$APP" --target ios --device "$SIM" --log "$E2E_PROOF_LOG" --callback --sign-in token --pending-flows "$PENDING_FLOWS" 2>&1 | tee "${RUNNER_TEMP}/nk-native-auth-proof.ios.out"
+          rc=${PIPESTATUS[0]}
+          set -e
+          if [ "$rc" -ne 0 ]; then node tooling/ci/red-finding.mjs --step native-auth-proof.ios --exit "$rc" --output "${RUNNER_TEMP}/nk-native-auth-proof.ios.out"; exit "$rc"; fi
           NIKATRU_QUIET_EOF
           NIKATRU_SHELL="${BASH:-bash}"; if command -v cygpath >/dev/null 2>&1; then NIKATRU_SHELL="$(cygpath -w "$NIKATRU_SHELL")"; fi
           node "$GITHUB_WORKSPACE/../.nikatru-shell/quiet-step.mjs" --name native-auth-proof.ios.9 -- "$NIKATRU_SHELL" -e "$NIKATRU_QUIET"
+      - name: Publish the red step's FINDING line (red run only)
+        if: failure()
+        run: |
+          NIKATRU_QUIET="$(mktemp "${RUNNER_TEMP:-/tmp}/nikatru-step.XXXXXX")"
+          cat > "$NIKATRU_QUIET" <<'NIKATRU_QUIET_EOF'
+          node tooling/ci/red-finding.mjs --publish
+          NIKATRU_QUIET_EOF
+          NIKATRU_SHELL="${BASH:-bash}"; if command -v cygpath >/dev/null 2>&1; then NIKATRU_SHELL="$(cygpath -w "$NIKATRU_SHELL")"; fi
+          node "$GITHUB_WORKSPACE/../.nikatru-shell/quiet-step.mjs" --name native-auth-proof.ios.10 --public -- "$NIKATRU_SHELL" -e "$NIKATRU_QUIET"
       - name: The positive proof — the app's own form signs in, sign-up and recovery admitted
         id: proof_form
         if: inputs.sign_in == 'form'
@@ -1381,7 +1399,7 @@ jobs:
           node tooling/e2e/native_auth_proof.mjs --app "$APP" --target ios --device "$SIM" --log "$E2E_PROOF_LOG" --callback --sign-in form --expect-sign-in --pending-flows "$PENDING_FLOWS"
           NIKATRU_QUIET_EOF
           NIKATRU_SHELL="${BASH:-bash}"; if command -v cygpath >/dev/null 2>&1; then NIKATRU_SHELL="$(cygpath -w "$NIKATRU_SHELL")"; fi
-          node "$GITHUB_WORKSPACE/../.nikatru-shell/quiet-step.mjs" --name native-auth-proof.ios.10 -- "$NIKATRU_SHELL" -e "$NIKATRU_QUIET"
+          node "$GITHUB_WORKSPACE/../.nikatru-shell/quiet-step.mjs" --name native-auth-proof.ios.11 -- "$NIKATRU_SHELL" -e "$NIKATRU_QUIET"
       - name: Store native-auth-proof-ios-after-open-${{ matrix.app }}-${{ matrix.level }} in the bridge's private home (generated)
         if: always() && (steps.proof.outcome != 'skipped' || steps.proof_form.outcome != 'skipped')
         shell: bash
@@ -1413,7 +1431,7 @@ jobs:
           node tooling/e2e/purge.mjs
           NIKATRU_QUIET_EOF
           NIKATRU_SHELL="${BASH:-bash}"; if command -v cygpath >/dev/null 2>&1; then NIKATRU_SHELL="$(cygpath -w "$NIKATRU_SHELL")"; fi
-          node "$GITHUB_WORKSPACE/../.nikatru-shell/quiet-step.mjs" --name native-auth-proof.ios.12 -- "$NIKATRU_SHELL" -e "$NIKATRU_QUIET"
+          node "$GITHUB_WORKSPACE/../.nikatru-shell/quiet-step.mjs" --name native-auth-proof.ios.13 -- "$NIKATRU_SHELL" -e "$NIKATRU_QUIET"
       - name: Store this job's red detail in the bridge's private home (generated)
         if: always()
         continue-on-error: true
@@ -1618,11 +1636,28 @@ jobs:
           NIKATRU_QUIET="$(mktemp "${RUNNER_TEMP:-/tmp}/nikatru-step.XXXXXX")"
           cat > "$NIKATRU_QUIET" <<'NIKATRU_QUIET_EOF'
           set -euo pipefail
-          node tooling/e2e/native_auth_proof.mjs --app "$APP" --target macos --log "$E2E_PROOF_LOG" --expect-refusal
-          node tooling/e2e/native_auth_proof.mjs --app "$APP" --target macos --device macos --log "$E2E_PROOF_LOG" --callback --sign-in token --pending-flows "$PENDING_FLOWS"
+          set +e
+          node tooling/e2e/native_auth_proof.mjs --app "$APP" --target macos --log "$E2E_PROOF_LOG" --expect-refusal 2>&1 | tee "${RUNNER_TEMP}/nk-refusal-probe.out"
+          probe=${PIPESTATUS[0]}
+          set -e
+          if [ "$probe" -ne 0 ]; then node tooling/ci/red-finding.mjs --step native-auth-proof.macos-probe --exit "$probe" --output "${RUNNER_TEMP}/nk-refusal-probe.out"; exit "$probe"; fi
+          set +e
+          node tooling/e2e/native_auth_proof.mjs --app "$APP" --target macos --device macos --log "$E2E_PROOF_LOG" --callback --sign-in token --pending-flows "$PENDING_FLOWS" 2>&1 | tee "${RUNNER_TEMP}/nk-native-auth-proof.macos.out"
+          rc=${PIPESTATUS[0]}
+          set -e
+          if [ "$rc" -ne 0 ]; then node tooling/ci/red-finding.mjs --step native-auth-proof.macos --exit "$rc" --output "${RUNNER_TEMP}/nk-native-auth-proof.macos.out"; exit "$rc"; fi
           NIKATRU_QUIET_EOF
           NIKATRU_SHELL="${BASH:-bash}"; if command -v cygpath >/dev/null 2>&1; then NIKATRU_SHELL="$(cygpath -w "$NIKATRU_SHELL")"; fi
           node "$GITHUB_WORKSPACE/../.nikatru-shell/quiet-step.mjs" --name native-auth-proof.macos.9 -- "$NIKATRU_SHELL" -e "$NIKATRU_QUIET"
+      - name: Publish the red step's FINDING line (red run only)
+        if: failure()
+        run: |
+          NIKATRU_QUIET="$(mktemp "${RUNNER_TEMP:-/tmp}/nikatru-step.XXXXXX")"
+          cat > "$NIKATRU_QUIET" <<'NIKATRU_QUIET_EOF'
+          node tooling/ci/red-finding.mjs --publish
+          NIKATRU_QUIET_EOF
+          NIKATRU_SHELL="${BASH:-bash}"; if command -v cygpath >/dev/null 2>&1; then NIKATRU_SHELL="$(cygpath -w "$NIKATRU_SHELL")"; fi
+          node "$GITHUB_WORKSPACE/../.nikatru-shell/quiet-step.mjs" --name native-auth-proof.macos.10 --public -- "$NIKATRU_SHELL" -e "$NIKATRU_QUIET"
       - name: Purge the throwaway user
         if: always() && steps.user.outcome != 'skipped'
         env:
@@ -1640,7 +1675,7 @@ jobs:
           node tooling/e2e/purge.mjs
           NIKATRU_QUIET_EOF
           NIKATRU_SHELL="${BASH:-bash}"; if command -v cygpath >/dev/null 2>&1; then NIKATRU_SHELL="$(cygpath -w "$NIKATRU_SHELL")"; fi
-          node "$GITHUB_WORKSPACE/../.nikatru-shell/quiet-step.mjs" --name native-auth-proof.macos.10 -- "$NIKATRU_SHELL" -e "$NIKATRU_QUIET"
+          node "$GITHUB_WORKSPACE/../.nikatru-shell/quiet-step.mjs" --name native-auth-proof.macos.11 -- "$NIKATRU_SHELL" -e "$NIKATRU_QUIET"
       - name: Store this job's red detail in the bridge's private home (generated)
         if: always()
         continue-on-error: true
