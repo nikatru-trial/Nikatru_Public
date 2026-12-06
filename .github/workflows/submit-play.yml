@@ -5,7 +5,7 @@ env:
 
 name: "Store submit: Google Play"
 
-run-name: "${{ (github.event.schedule || github.event.inputs.worker_slot) && '[slot] ' || '[hand] ' }}Store submit: Google Play · ${{ inputs.app }} · ${{ inputs.confirm }}${{ inputs.track && format(' · track {0}', inputs.track) || '' }}${{ inputs.release_status && format(' · status {0}', inputs.release_status) || '' }}${{ inputs.rollout_fraction && inputs.release_status == 'inProgress' && format(' · rollout {0}', inputs.rollout_fraction) || '' }}${{ inputs.promote && inputs.promote != 'none' && format(' · promote {0}', inputs.promote) || '' }}${{ inputs.server && inputs.server != 'production' && format(' · server {0}', inputs.server) || '' }}${{ inputs.release_tag && format(' · tag {0}', inputs.release_tag) || '' }}${{ inputs.worker_slot && format(' [worker slot {0}]', inputs.worker_slot) || '' }}"
+run-name: "${{ (github.event.schedule || github.event.inputs.worker_slot) && '[slot] ' || '[hand] ' }}Store submit: Google Play · ${{ inputs.app }} · ${{ inputs.confirm }}${{ inputs.track && format(' · track {0}', inputs.track) || '' }}${{ inputs.release_status && format(' · status {0}', inputs.release_status) || '' }}${{ inputs.rollout_fraction && inputs.release_status == 'inProgress' && format(' · rollout {0}', inputs.rollout_fraction) || '' }}${{ inputs.promote && inputs.promote != 'none' && format(' · promote {0}', inputs.promote) || '' }}${{ inputs.server && inputs.server != 'production' && format(' · server {0}', inputs.server) || '' }}${{ inputs.release_tag && format(' · tag {0}', inputs.release_tag) || '' }}${{ inputs.withhold_client_ack && inputs.withhold_client_ack != 'no' && format(' · withhold {0}', inputs.withhold_client_ack) || '' }}${{ inputs.worker_slot && format(' [worker slot {0}]', inputs.worker_slot) || '' }}"
 
 on:
   workflow_dispatch:
@@ -52,6 +52,12 @@ on:
         default: 'production'
         type: choice
         options: [production, sandbox]
+      withhold_client_ack:
+        description: 'yes builds the OWN-ENGINE-ACKNOWLEDGE proof build: the client never acknowledges a Play purchase, the server sweep does. Only with server sandbox on the internal track; the gate refuses yes with anything else. Default no.'
+        required: false
+        default: 'no'
+        type: choice
+        options: ['no', 'yes']
       release_tag:
         description: 'The release tag whose bytes the store receives, e.g. <app>-v1.2.3. REQUIRED with SUBMIT-TO-PLAY on server production (Play is tag-only); refused with server sandbox; ignored by the dry run.'
         required: false
@@ -180,6 +186,7 @@ jobs:
       sha: ${{ steps.verdict.outputs.sha }}
       app: ${{ steps.app.outputs.app }}
       server: ${{ steps.server.outputs.server }}
+      withhold_client_ack: ${{ steps.withhold.outputs.withhold_client_ack }}
     permissions:
       contents: read
       checks: read
@@ -323,6 +330,21 @@ jobs:
           NIKATRU_QUIET_EOF
           NIKATRU_SHELL="${BASH:-bash}"; if command -v cygpath >/dev/null 2>&1; then NIKATRU_SHELL="$(cygpath -w "$NIKATRU_SHELL")"; fi
           node "$GITHUB_WORKSPACE/../.nikatru-shell/quiet-step.mjs" --name submit-play.gate.5 -- "$NIKATRU_SHELL" -e "$NIKATRU_QUIET"
+      - name: The withhold_client_ack input is no, or yes on a sandbox internal-track build only
+        id: withhold
+        env:
+          WITHHOLD_INPUT: ${{ inputs.withhold_client_ack || 'no' }}
+          SERVER: ${{ steps.server.outputs.server }}
+          PLAY_TRACK: ${{ inputs.track || 'internal' }}
+        run: |
+          NIKATRU_QUIET="$(mktemp "${RUNNER_TEMP:-/tmp}/nikatru-step.XXXXXX")"
+          cat > "$NIKATRU_QUIET" <<'NIKATRU_QUIET_EOF'
+          set -euo pipefail
+          node tooling/store/play-server.mjs --withhold-gate --withhold-client-ack "$WITHHOLD_INPUT" --server "$SERVER" --track "$PLAY_TRACK"
+          echo "withhold_client_ack=${WITHHOLD_INPUT}" >> "$GITHUB_OUTPUT"
+          NIKATRU_QUIET_EOF
+          NIKATRU_SHELL="${BASH:-bash}"; if command -v cygpath >/dev/null 2>&1; then NIKATRU_SHELL="$(cygpath -w "$NIKATRU_SHELL")"; fi
+          node "$GITHUB_WORKSPACE/../.nikatru-shell/quiet-step.mjs" --name submit-play.gate.6 -- "$NIKATRU_SHELL" -e "$NIKATRU_QUIET"
       - name: A production upload names its release tag; a sandbox upload names none (TAG-ONLY)
         env:
           CONFIRM: ${{ inputs.confirm }}
@@ -338,7 +360,7 @@ jobs:
           echo "ok   server ${SERVER}, release_tag '${RELEASE_TAG}'"
           NIKATRU_QUIET_EOF
           NIKATRU_SHELL="${BASH:-bash}"; if command -v cygpath >/dev/null 2>&1; then NIKATRU_SHELL="$(cygpath -w "$NIKATRU_SHELL")"; fi
-          node "$GITHUB_WORKSPACE/../.nikatru-shell/quiet-step.mjs" --name submit-play.gate.6 -- "$NIKATRU_SHELL" -e "$NIKATRU_QUIET"
+          node "$GITHUB_WORKSPACE/../.nikatru-shell/quiet-step.mjs" --name submit-play.gate.7 -- "$NIKATRU_SHELL" -e "$NIKATRU_QUIET"
       - name: Store this job's red detail in the bridge's private home (generated)
         if: always()
         continue-on-error: true
@@ -369,6 +391,7 @@ jobs:
     env:
       APP: ${{ needs.gate.outputs.app }}
       SERVER: ${{ needs.gate.outputs.server }}
+      WITHHOLD_CLIENT_ACK: ${{ needs.gate.outputs.withhold_client_ack || 'no' }}
     steps:
       - name: Check out the private tree (generated)
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -566,8 +589,13 @@ jobs:
           NIKATRU_QUIET="$(mktemp "${RUNNER_TEMP:-/tmp}/nikatru-step.XXXXXX")"
           cat > "$NIKATRU_QUIET" <<'NIKATRU_QUIET_EOF'
           set -euo pipefail
-          node tooling/ci/flutter-release-build.mjs "$APP" appbundle android-play --server="$SERVER" --print \
-            | node tooling/store/play-server.mjs --check-build-command --server "$SERVER"
+          if [ "$WITHHOLD_CLIENT_ACK" = "yes" ]; then
+            node tooling/ci/flutter-release-build.mjs "$APP" appbundle android-play --server="$SERVER" --withhold-client-ack --print \
+              | node tooling/store/play-server.mjs --check-build-command --server "$SERVER" --withhold-client-ack "$WITHHOLD_CLIENT_ACK"
+          else
+            node tooling/ci/flutter-release-build.mjs "$APP" appbundle android-play --server="$SERVER" --print \
+              | node tooling/store/play-server.mjs --check-build-command --server "$SERVER" --withhold-client-ack "$WITHHOLD_CLIENT_ACK"
+          fi
           NIKATRU_QUIET_EOF
           NIKATRU_SHELL="${BASH:-bash}"; if command -v cygpath >/dev/null 2>&1; then NIKATRU_SHELL="$(cygpath -w "$NIKATRU_SHELL")"; fi
           node "$GITHUB_WORKSPACE/../.nikatru-shell/quiet-step.mjs" --name submit-play.dry-run.10 -- "$NIKATRU_SHELL" -e "$NIKATRU_QUIET"
@@ -584,7 +612,12 @@ jobs:
         run: |
           NIKATRU_QUIET="$(mktemp "${RUNNER_TEMP:-/tmp}/nikatru-step.XXXXXX")"
           cat > "$NIKATRU_QUIET" <<'NIKATRU_QUIET_EOF'
-          node tooling/ci/flutter-release-build.mjs "$APP" appbundle android-play --server="$SERVER"
+          set -euo pipefail
+          if [ "$WITHHOLD_CLIENT_ACK" = "yes" ]; then
+            node tooling/ci/flutter-release-build.mjs "$APP" appbundle android-play --server="$SERVER" --withhold-client-ack
+          else
+            node tooling/ci/flutter-release-build.mjs "$APP" appbundle android-play --server="$SERVER"
+          fi
           NIKATRU_QUIET_EOF
           NIKATRU_SHELL="${BASH:-bash}"; if command -v cygpath >/dev/null 2>&1; then NIKATRU_SHELL="$(cygpath -w "$NIKATRU_SHELL")"; fi
           node "$GITHUB_WORKSPACE/../.nikatru-shell/quiet-step.mjs" --name submit-play.dry-run.11 -- "$NIKATRU_SHELL" -e "$NIKATRU_QUIET"
@@ -1208,6 +1241,28 @@ jobs:
           else
             node tooling/ci/record-deployment.mjs "${APP}-android-play" --state in_review --listing-url "$LISTING_URL" --version-code "$VERSION_CODE" --release-version "$VERSION_NAME" --mode production --artifact "$AAB" --build-number "$VERSION_CODE" --symbols-record "${RUNNER_TEMP}/symbols-record.json"
           fi
+      - name: Record the uploaded versionCode's server and withhold choice (the acknowledge judge reads it)
+        id: provenance
+        if: always() && steps.upload.outcome == 'success'
+        env:
+          VERSION_CODE: ${{ steps.upload.outputs.version_code }}
+          WITHHOLD_CLIENT_ACK: ${{ needs.gate.outputs.withhold_client_ack || 'no' }}
+          GATE_SHA: ${{ needs.gate.outputs.sha }}
+        run: |
+          set -euo pipefail
+          node tooling/store/play-server.mjs --upload-provenance --app "$APP" --version-code "$VERSION_CODE" --server "$SERVER" --withhold-client-ack "$WITHHOLD_CLIENT_ACK" --run-id "$GITHUB_RUN_ID" --sha "$GATE_SHA" > "${RUNNER_TEMP}/play-upload-provenance.json"
+          cat "${RUNNER_TEMP}/play-upload-provenance.json"
+      - name: Store play-upload-provenance-${{ needs.gate.outputs.app }} in the bridge's private home (generated)
+        if: always() && steps.provenance.outcome == 'success'
+        shell: bash
+        working-directory: ${{ github.workspace }}
+        env:
+          NIKATRU_PATHS: ${{ runner.temp }}/play-upload-provenance.json
+          NIKATRU_ARTIFACT_NAME: play-upload-provenance-${{ needs.gate.outputs.app }}
+          NIKATRU_IF_NO_FILES: error
+          BRIDGE_ARTIFACT_SECRET: ${{ secrets.BRIDGE_ARTIFACT_SECRET }}
+          NIKATRU_BRIDGE_ARTIFACT_URL: https://gh-bridge.nikatru.workers.dev/artifact
+        run: node tooling/ops/bridge-artifact.mjs upload
       - name: Write the consumed mark this upload proved
         id: mark
         if: always() && steps.upload.outcome == 'success' && steps.record.outcome == 'success'
