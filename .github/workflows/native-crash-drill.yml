@@ -372,17 +372,22 @@ jobs:
           NIKATRU_QUIET_EOF
           NIKATRU_SHELL="${BASH:-bash}"; if command -v cygpath >/dev/null 2>&1; then NIKATRU_SHELL="$(cygpath -w "$NIKATRU_SHELL")"; fi
           node "$GITHUB_WORKSPACE/../.nikatru-shell/quiet-step.mjs" --name native-crash-drill.drill.5 -- "$NIKATRU_SHELL" -e "$NIKATRU_QUIET"
-      - name: Turn the NDK handler on in this runner's manifest, and place the drill entrypoint
+      - name: Make sure the NDK handler is on in this runner's manifest, and place the drill entrypoint
         run: |
           NIKATRU_QUIET="$(mktemp "${RUNNER_TEMP:-/tmp}/nikatru-step.XXXXXX")"
           cat > "$NIKATRU_QUIET" <<'NIKATRU_QUIET_EOF'
           set -euo pipefail
           manifest="apps/${APP}/android/app/src/main/AndroidManifest.xml"
           cp "$manifest" "${RUNNER_TEMP}/AndroidManifest.orig.xml"
-          perl -0pi -e 's/(android:name="io\.sentry\.ndk\.enable"\s*android:value=")false"/${1}true"/' "$manifest"
-          if cmp -s "$manifest" "${RUNNER_TEMP}/AndroidManifest.orig.xml"; then
-            echo "::error title=Native crash drill::${manifest} carries no io.sentry.ndk.enable=false to turn on; the drill would prove nothing"
-            exit 1
+          if perl -0ne 'exit(/android:name="io\.sentry\.ndk\.enable"\s*android:value="true"/ ? 0 : 1)' "$manifest"; then
+            echo "${manifest} already ships io.sentry.ndk.enable=true; drilling the manifest as it ships"
+          else
+            perl -0pi -e 's/(android:name="io\.sentry\.ndk\.enable"\s*android:value=")false"/${1}true"/' "$manifest"
+            if cmp -s "$manifest" "${RUNNER_TEMP}/AndroidManifest.orig.xml"; then
+              echo "::error title=Native crash drill::${manifest} carries no io.sentry.ndk.enable switch to turn on; the drill would prove nothing"
+              exit 1
+            fi
+            echo "${manifest} shipped io.sentry.ndk.enable=false; turned on in this runner's copy only"
           fi
           grep -n -A1 'io.sentry.ndk.enable' "$manifest"
           mkdir -p "apps/${APP}/live_probe"

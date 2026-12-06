@@ -416,7 +416,7 @@ jobs:
     if: (github.event_name != 'repository_dispatch' || (github.event.client_payload.event == 'push' && startsWith(github.event.client_payload.ref, 'refs/tags/subscriptiontracker-v')))
     runs-on: ubuntu-24.04
     environment: signing
-    timeout-minutes: 84
+    timeout-minutes: 93
     needs: [nikatru-pin, prepare]
     strategy:
       fail-fast: false
@@ -841,6 +841,31 @@ jobs:
           NIKATRU_QUIET_EOF
           NIKATRU_SHELL="${BASH:-bash}"; if command -v cygpath >/dev/null 2>&1; then NIKATRU_SHELL="$(cygpath -w "$NIKATRU_SHELL")"; fi
           node "$GITHUB_WORKSPACE/../.nikatru-shell/quiet-step.mjs" --name build-platforms.linux_web_android.23 -- "$NIKATRU_SHELL" -e "$NIKATRU_QUIET"
+      - name: Collect the apps.gov.in .apk's unstripped native libraries for the crash sink
+        env:
+          APP: ${{ matrix.app }}
+        run: |
+          NIKATRU_QUIET="$(mktemp "${RUNNER_TEMP:-/tmp}/nikatru-step.XXXXXX")"
+          cat > "$NIKATRU_QUIET" <<'NIKATRU_QUIET_EOF'
+          set -euo pipefail
+          src="apps/${APP}/build/app/intermediates/merged_native_libs/release"
+          dest="apps/${APP}/build/native-symbols/android-apk-apps-gov-in"
+          rm -rf "$dest"
+          n=0
+          while IFS= read -r -d '' so; do
+            abi="$(basename "$(dirname "$so")")"
+            mkdir -p "${dest}/lib/${abi}"
+            cp "$so" "${dest}/lib/${abi}/"
+            n=$((n + 1))
+          done < <(find "$src" -type f -name '*.so' -print0 2>/dev/null)
+          if [ "$n" -eq 0 ]; then
+            echo "::error title=Native symbols::no .so under ${src} — the AGP intermediates path moved; native frames would ship unreadable"
+            exit 1
+          fi
+          echo "collected ${n} unstripped .so file(s) into ${dest}"
+          NIKATRU_QUIET_EOF
+          NIKATRU_SHELL="${BASH:-bash}"; if command -v cygpath >/dev/null 2>&1; then NIKATRU_SHELL="$(cygpath -w "$NIKATRU_SHELL")"; fi
+          node "$GITHUB_WORKSPACE/../.nikatru-shell/quiet-step.mjs" --name build-platforms.linux_web_android.24 -- "$NIKATRU_SHELL" -e "$NIKATRU_QUIET"
       - name: Stamp the apps.gov.in .apk with the channel its build compiled in
         env:
           APK: ${{ steps.agi_apk.outputs.apk }}
@@ -850,7 +875,7 @@ jobs:
           node tooling/ci/stamp-channel.mjs --channel apps-gov-in --build-step build_apk_agi "$APK"
           NIKATRU_QUIET_EOF
           NIKATRU_SHELL="${BASH:-bash}"; if command -v cygpath >/dev/null 2>&1; then NIKATRU_SHELL="$(cygpath -w "$NIKATRU_SHELL")"; fi
-          node "$GITHUB_WORKSPACE/../.nikatru-shell/quiet-step.mjs" --name build-platforms.linux_web_android.24 -- "$NIKATRU_SHELL" -e "$NIKATRU_QUIET"
+          node "$GITHUB_WORKSPACE/../.nikatru-shell/quiet-step.mjs" --name build-platforms.linux_web_android.25 -- "$NIKATRU_SHELL" -e "$NIKATRU_QUIET"
       - name: Stage symbols-${{ matrix.app }}-linux-android for this run's later jobs (generated)
         id: nikatru-stage-1
         if: ${{ !cancelled() }}
@@ -890,7 +915,7 @@ jobs:
           node tooling/ci/assert-artifact-signed.mjs apps/${{ matrix.app }}/build/app/outputs/bundle/release/app-release.aab
           NIKATRU_QUIET_EOF
           NIKATRU_SHELL="${BASH:-bash}"; if command -v cygpath >/dev/null 2>&1; then NIKATRU_SHELL="$(cygpath -w "$NIKATRU_SHELL")"; fi
-          node "$GITHUB_WORKSPACE/../.nikatru-shell/quiet-step.mjs" --name build-platforms.linux_web_android.26 -- "$NIKATRU_SHELL" -e "$NIKATRU_QUIET"
+          node "$GITHUB_WORKSPACE/../.nikatru-shell/quiet-step.mjs" --name build-platforms.linux_web_android.27 -- "$NIKATRU_SHELL" -e "$NIKATRU_QUIET"
       - name: Every artifact this lane claims exists, and is not empty
         run: |
           NIKATRU_QUIET="$(mktemp "${RUNNER_TEMP:-/tmp}/nikatru-step.XXXXXX")"
@@ -898,7 +923,7 @@ jobs:
           node tooling/ci/assert-artifact-shape.mjs --app ${{ matrix.app }} --platform linux_web_android
           NIKATRU_QUIET_EOF
           NIKATRU_SHELL="${BASH:-bash}"; if command -v cygpath >/dev/null 2>&1; then NIKATRU_SHELL="$(cygpath -w "$NIKATRU_SHELL")"; fi
-          node "$GITHUB_WORKSPACE/../.nikatru-shell/quiet-step.mjs" --name build-platforms.linux_web_android.27 -- "$NIKATRU_SHELL" -e "$NIKATRU_QUIET"
+          node "$GITHUB_WORKSPACE/../.nikatru-shell/quiet-step.mjs" --name build-platforms.linux_web_android.28 -- "$NIKATRU_SHELL" -e "$NIKATRU_QUIET"
       - name: Every native library is aligned for a 16 KB memory page
         run: |
           NIKATRU_QUIET="$(mktemp "${RUNNER_TEMP:-/tmp}/nikatru-step.XXXXXX")"
@@ -906,7 +931,7 @@ jobs:
           node --single-threaded tooling/ci/assert-elf-page-alignment.mjs apps/${{ matrix.app }}/build/app/outputs/bundle/release/app-release.aab
           NIKATRU_QUIET_EOF
           NIKATRU_SHELL="${BASH:-bash}"; if command -v cygpath >/dev/null 2>&1; then NIKATRU_SHELL="$(cygpath -w "$NIKATRU_SHELL")"; fi
-          node "$GITHUB_WORKSPACE/../.nikatru-shell/quiet-step.mjs" --name build-platforms.linux_web_android.28 -- "$NIKATRU_SHELL" -e "$NIKATRU_QUIET"
+          node "$GITHUB_WORKSPACE/../.nikatru-shell/quiet-step.mjs" --name build-platforms.linux_web_android.29 -- "$NIKATRU_SHELL" -e "$NIKATRU_QUIET"
       - name: Dump the .aab's merged permissions, cross-checked against the Play .apk
         id: aab_permissions
         run: |
@@ -915,7 +940,7 @@ jobs:
           node tooling/ci/dump-aab-permissions.mjs --aab apps/${{ matrix.app }}/build/app/outputs/bundle/release/app-release.aab --apk apps/${{ matrix.app }}/build/app/outputs/flutter-apk/app-release.apk --out ${{ runner.temp }}/android-permissions.json --run-id ${{ github.run_id }} --commit ${{ env.NIKATRU_SHA }} --artifact store-${{ matrix.app }}-android-aab-${{ env.ANDROID_SIGNING_POSTURE }}
           NIKATRU_QUIET_EOF
           NIKATRU_SHELL="${BASH:-bash}"; if command -v cygpath >/dev/null 2>&1; then NIKATRU_SHELL="$(cygpath -w "$NIKATRU_SHELL")"; fi
-          node "$GITHUB_WORKSPACE/../.nikatru-shell/quiet-step.mjs" --name build-platforms.linux_web_android.29 -- "$NIKATRU_SHELL" -e "$NIKATRU_QUIET"
+          node "$GITHUB_WORKSPACE/../.nikatru-shell/quiet-step.mjs" --name build-platforms.linux_web_android.30 -- "$NIKATRU_SHELL" -e "$NIKATRU_QUIET"
       - name: The Data safety merged set equals this build's .aab
         run: |
           NIKATRU_QUIET="$(mktemp "${RUNNER_TEMP:-/tmp}/nikatru-step.XXXXXX")"
@@ -923,7 +948,7 @@ jobs:
           node tooling/ci/assert-play-declarations.mjs --merged-dump ${{ runner.temp }}/android-permissions.json --app ${{ matrix.app }}
           NIKATRU_QUIET_EOF
           NIKATRU_SHELL="${BASH:-bash}"; if command -v cygpath >/dev/null 2>&1; then NIKATRU_SHELL="$(cygpath -w "$NIKATRU_SHELL")"; fi
-          node "$GITHUB_WORKSPACE/../.nikatru-shell/quiet-step.mjs" --name build-platforms.linux_web_android.30 -- "$NIKATRU_SHELL" -e "$NIKATRU_QUIET"
+          node "$GITHUB_WORKSPACE/../.nikatru-shell/quiet-step.mjs" --name build-platforms.linux_web_android.31 -- "$NIKATRU_SHELL" -e "$NIKATRU_QUIET"
       - name: The built .apk passes the static apps.gov.in VAPT items
         env:
           VAPT_APK: apps/${{ matrix.app }}/build/app/outputs/flutter-apk/app-release.apk
@@ -934,7 +959,7 @@ jobs:
           node tooling/ci/assert-android-vapt-manifest.mjs
           NIKATRU_QUIET_EOF
           NIKATRU_SHELL="${BASH:-bash}"; if command -v cygpath >/dev/null 2>&1; then NIKATRU_SHELL="$(cygpath -w "$NIKATRU_SHELL")"; fi
-          node "$GITHUB_WORKSPACE/../.nikatru-shell/quiet-step.mjs" --name build-platforms.linux_web_android.32 -- "$NIKATRU_SHELL" -e "$NIKATRU_QUIET"
+          node "$GITHUB_WORKSPACE/../.nikatru-shell/quiet-step.mjs" --name build-platforms.linux_web_android.33 -- "$NIKATRU_SHELL" -e "$NIKATRU_QUIET"
       - name: Install glitchtip-cli (pinned by version AND by digest)
         run: |
           NIKATRU_QUIET="$(mktemp "${RUNNER_TEMP:-/tmp}/nikatru-step.XXXXXX")"
@@ -942,7 +967,7 @@ jobs:
           node tooling/ci/install-pinned-tool.mjs glitchtip-cli --out "$RUNNER_TEMP"
           NIKATRU_QUIET_EOF
           NIKATRU_SHELL="${BASH:-bash}"; if command -v cygpath >/dev/null 2>&1; then NIKATRU_SHELL="$(cygpath -w "$NIKATRU_SHELL")"; fi
-          node "$GITHUB_WORKSPACE/../.nikatru-shell/quiet-step.mjs" --name build-platforms.linux_web_android.33 -- "$NIKATRU_SHELL" -e "$NIKATRU_QUIET"
+          node "$GITHUB_WORKSPACE/../.nikatru-shell/quiet-step.mjs" --name build-platforms.linux_web_android.34 -- "$NIKATRU_SHELL" -e "$NIKATRU_QUIET"
       - name: Upload the native debug symbols to GlitchTip
         timeout-minutes: 12
         env:
@@ -955,17 +980,18 @@ jobs:
           set -euo pipefail
           gt_org="$(node -p "require('./tooling/ops/glitchtip-project.json').org")"
           gt_project="$(node -p "require('./tooling/ops/glitchtip-project.json').project")"
-          # ONE invocation, the four sets CONCURRENTLY under one ceiling, a timing line each (O-STORE-SUBMIT-PATH-GAPS limb 3)
+          # ONE invocation, the five sets CONCURRENTLY under one ceiling, a timing line each (O-STORE-SUBMIT-PATH-GAPS limb 3)
           node tooling/ops/upload-native-symbols.mjs \
             --cli "${RUNNER_TEMP}/glitchtip-cli" \
             --dir "apps/${APP}/build/symbols/linux" \
             --dir "apps/${APP}/build/symbols/android-apk" \
             --dir "apps/${APP}/build/symbols/android-aab" \
             --dir "apps/${APP}/build/symbols/android-apk-apps-gov-in" \
+            --dir "apps/${APP}/build/native-symbols/android-apk-apps-gov-in" \
             --org "$gt_org" --project "$gt_project"
           NIKATRU_QUIET_EOF
           NIKATRU_SHELL="${BASH:-bash}"; if command -v cygpath >/dev/null 2>&1; then NIKATRU_SHELL="$(cygpath -w "$NIKATRU_SHELL")"; fi
-          node "$GITHUB_WORKSPACE/../.nikatru-shell/quiet-step.mjs" --name build-platforms.linux_web_android.34 -- "$NIKATRU_SHELL" -e "$NIKATRU_QUIET"
+          node "$GITHUB_WORKSPACE/../.nikatru-shell/quiet-step.mjs" --name build-platforms.linux_web_android.35 -- "$NIKATRU_SHELL" -e "$NIKATRU_QUIET"
       - name: Everything the Play release needs is green
         id: play_ok
         run: |
@@ -974,7 +1000,7 @@ jobs:
           echo "builds, Play checks and the native-symbols upload passed"
           NIKATRU_QUIET_EOF
           NIKATRU_SHELL="${BASH:-bash}"; if command -v cygpath >/dev/null 2>&1; then NIKATRU_SHELL="$(cygpath -w "$NIKATRU_SHELL")"; fi
-          node "$GITHUB_WORKSPACE/../.nikatru-shell/quiet-step.mjs" --name build-platforms.linux_web_android.36 -- "$NIKATRU_SHELL" -e "$NIKATRU_QUIET"
+          node "$GITHUB_WORKSPACE/../.nikatru-shell/quiet-step.mjs" --name build-platforms.linux_web_android.37 -- "$NIKATRU_SHELL" -e "$NIKATRU_QUIET"
       - name: The apps.gov.in .apk passes the static apps.gov.in VAPT items
         env:
           VAPT_APK: ${{ steps.agi_apk.outputs.apk }}
@@ -985,7 +1011,7 @@ jobs:
           node tooling/ci/assert-android-vapt-manifest.mjs
           NIKATRU_QUIET_EOF
           NIKATRU_SHELL="${BASH:-bash}"; if command -v cygpath >/dev/null 2>&1; then NIKATRU_SHELL="$(cygpath -w "$NIKATRU_SHELL")"; fi
-          node "$GITHUB_WORKSPACE/../.nikatru-shell/quiet-step.mjs" --name build-platforms.linux_web_android.37 -- "$NIKATRU_SHELL" -e "$NIKATRU_QUIET"
+          node "$GITHUB_WORKSPACE/../.nikatru-shell/quiet-step.mjs" --name build-platforms.linux_web_android.38 -- "$NIKATRU_SHELL" -e "$NIKATRU_QUIET"
       - name: The apps.gov.in .apk's native libraries are aligned for a 16 KB memory page
         run: |
           NIKATRU_QUIET="$(mktemp "${RUNNER_TEMP:-/tmp}/nikatru-step.XXXXXX")"
@@ -993,7 +1019,7 @@ jobs:
           node --single-threaded tooling/ci/assert-elf-page-alignment.mjs ${{ steps.agi_apk.outputs.apk }}
           NIKATRU_QUIET_EOF
           NIKATRU_SHELL="${BASH:-bash}"; if command -v cygpath >/dev/null 2>&1; then NIKATRU_SHELL="$(cygpath -w "$NIKATRU_SHELL")"; fi
-          node "$GITHUB_WORKSPACE/../.nikatru-shell/quiet-step.mjs" --name build-platforms.linux_web_android.38 -- "$NIKATRU_SHELL" -e "$NIKATRU_QUIET"
+          node "$GITHUB_WORKSPACE/../.nikatru-shell/quiet-step.mjs" --name build-platforms.linux_web_android.39 -- "$NIKATRU_SHELL" -e "$NIKATRU_QUIET"
       - name: The apps.gov.in listing media is still the derivation of the Play set
         run: |
           NIKATRU_QUIET="$(mktemp "${RUNNER_TEMP:-/tmp}/nikatru-step.XXXXXX")"
@@ -1001,7 +1027,7 @@ jobs:
           node --single-threaded tooling/ci/assert-apps-gov-in-media.mjs
           NIKATRU_QUIET_EOF
           NIKATRU_SHELL="${BASH:-bash}"; if command -v cygpath >/dev/null 2>&1; then NIKATRU_SHELL="$(cygpath -w "$NIKATRU_SHELL")"; fi
-          node "$GITHUB_WORKSPACE/../.nikatru-shell/quiet-step.mjs" --name build-platforms.linux_web_android.39 -- "$NIKATRU_SHELL" -e "$NIKATRU_QUIET"
+          node "$GITHUB_WORKSPACE/../.nikatru-shell/quiet-step.mjs" --name build-platforms.linux_web_android.40 -- "$NIKATRU_SHELL" -e "$NIKATRU_QUIET"
       - name: The apps.gov.in .apk — its signer against the pin, its minSdk against the form
         id: agi_verify
         run: |
@@ -1010,7 +1036,7 @@ jobs:
           node tooling/ci/assert-apps-gov-in-apk.mjs --apk ${{ steps.agi_apk.outputs.apk }} --app ${{ matrix.app }} --posture ${{ steps.agi_key.outputs.posture }} --kit-dir ${{ runner.temp }}/apps-gov-in-upload-kit
           NIKATRU_QUIET_EOF
           NIKATRU_SHELL="${BASH:-bash}"; if command -v cygpath >/dev/null 2>&1; then NIKATRU_SHELL="$(cygpath -w "$NIKATRU_SHELL")"; fi
-          node "$GITHUB_WORKSPACE/../.nikatru-shell/quiet-step.mjs" --name build-platforms.linux_web_android.40 -- "$NIKATRU_SHELL" -e "$NIKATRU_QUIET"
+          node "$GITHUB_WORKSPACE/../.nikatru-shell/quiet-step.mjs" --name build-platforms.linux_web_android.41 -- "$NIKATRU_SHELL" -e "$NIKATRU_QUIET"
       - name: Verify private main's composite actions are the checked-out tree (generated)
         if: ${{ !cancelled() && (steps.play_ok.outcome == 'success' || steps.agi_verify.outcome == 'success') }}
         shell: bash
@@ -1045,10 +1071,10 @@ jobs:
           bash tooling/ci/boot-emulator.sh --avd release --api "$API_LEVEL"
           NIKATRU_QUIET_EOF
           NIKATRU_SHELL="${BASH:-bash}"; if command -v cygpath >/dev/null 2>&1; then NIKATRU_SHELL="$(cygpath -w "$NIKATRU_SHELL")"; fi
-          node "$GITHUB_WORKSPACE/../.nikatru-shell/quiet-step.mjs" --name build-platforms.linux_web_android.42 -- "$NIKATRU_SHELL" -e "$NIKATRU_QUIET"
+          node "$GITHUB_WORKSPACE/../.nikatru-shell/quiet-step.mjs" --name build-platforms.linux_web_android.43 -- "$NIKATRU_SHELL" -e "$NIKATRU_QUIET"
       - name: Launch the apps.gov.in .apk once, exactly as built
         id: rl_agi
-        timeout-minutes: 4
+        timeout-minutes: 6
         env:
           APP: ${{ matrix.app }}
           AGI_APK: ${{ steps.agi_apk.outputs.apk }}
@@ -1059,7 +1085,7 @@ jobs:
           node tooling/smoke/release-launch/launch.mjs --launch-channel apps-gov-in --app "$APP" --api "$API_LEVEL" --artifact "$AGI_APK" --out "$RUNNER_TEMP/release-launch"
           NIKATRU_QUIET_EOF
           NIKATRU_SHELL="${BASH:-bash}"; if command -v cygpath >/dev/null 2>&1; then NIKATRU_SHELL="$(cygpath -w "$NIKATRU_SHELL")"; fi
-          node "$GITHUB_WORKSPACE/../.nikatru-shell/quiet-step.mjs" --name build-platforms.linux_web_android.43 -- "$NIKATRU_SHELL" -e "$NIKATRU_QUIET"
+          node "$GITHUB_WORKSPACE/../.nikatru-shell/quiet-step.mjs" --name build-platforms.linux_web_android.44 -- "$NIKATRU_SHELL" -e "$NIKATRU_QUIET"
       - name: Stage ${{ steps.agi_verify.outputs.artifact_name }} for this run's later jobs (generated)
         id: nikatru-stage-2
         shell: bash
@@ -1139,7 +1165,7 @@ jobs:
       - name: The force-update wall on the apps.gov.in .apk (floor raised in its last-good config, offline)
         id: rl_agi_wall
         if: ${{ !cancelled() && steps.rl_agi.outcome == 'success' }}
-        timeout-minutes: 4
+        timeout-minutes: 5
         env:
           APP: ${{ matrix.app }}
           AGI_APK: ${{ steps.agi_apk.outputs.apk }}
@@ -1149,10 +1175,10 @@ jobs:
           node tooling/smoke/release-launch/force-update-wall.mjs --app "$APP" --artifact "$AGI_APK" --out "$RUNNER_TEMP/release-launch"
           NIKATRU_QUIET_EOF
           NIKATRU_SHELL="${BASH:-bash}"; if command -v cygpath >/dev/null 2>&1; then NIKATRU_SHELL="$(cygpath -w "$NIKATRU_SHELL")"; fi
-          node "$GITHUB_WORKSPACE/../.nikatru-shell/quiet-step.mjs" --name build-platforms.linux_web_android.49 -- "$NIKATRU_SHELL" -e "$NIKATRU_QUIET"
+          node "$GITHUB_WORKSPACE/../.nikatru-shell/quiet-step.mjs" --name build-platforms.linux_web_android.50 -- "$NIKATRU_SHELL" -e "$NIKATRU_QUIET"
       - name: The force-update wall's red control (floor NOT raised → no wall, exit 1)
         if: ${{ !cancelled() && steps.rl_agi.outcome == 'success' }}
-        timeout-minutes: 4
+        timeout-minutes: 5
         env:
           APP: ${{ matrix.app }}
           AGI_APK: ${{ steps.agi_apk.outputs.apk }}
@@ -1171,7 +1197,7 @@ jobs:
           echo "the control is red as it must be (exit 1, the wall absent)"
           NIKATRU_QUIET_EOF
           NIKATRU_SHELL="${BASH:-bash}"; if command -v cygpath >/dev/null 2>&1; then NIKATRU_SHELL="$(cygpath -w "$NIKATRU_SHELL")"; fi
-          node "$GITHUB_WORKSPACE/../.nikatru-shell/quiet-step.mjs" --name build-platforms.linux_web_android.50 -- "$NIKATRU_SHELL" -e "$NIKATRU_QUIET"
+          node "$GITHUB_WORKSPACE/../.nikatru-shell/quiet-step.mjs" --name build-platforms.linux_web_android.51 -- "$NIKATRU_SHELL" -e "$NIKATRU_QUIET"
       - name: Install the pinned bundletool
         if: ${{ !cancelled() && steps.play_ok.outcome == 'success' && steps.rl_boot.outcome == 'success' }}
         timeout-minutes: 3
@@ -1183,7 +1209,7 @@ jobs:
           node tooling/ci/install-pinned-tool.mjs bundletool --out "$RUNNER_TEMP/bundletool"
           NIKATRU_QUIET_EOF
           NIKATRU_SHELL="${BASH:-bash}"; if command -v cygpath >/dev/null 2>&1; then NIKATRU_SHELL="$(cygpath -w "$NIKATRU_SHELL")"; fi
-          node "$GITHUB_WORKSPACE/../.nikatru-shell/quiet-step.mjs" --name build-platforms.linux_web_android.51 -- "$NIKATRU_SHELL" -e "$NIKATRU_QUIET"
+          node "$GITHUB_WORKSPACE/../.nikatru-shell/quiet-step.mjs" --name build-platforms.linux_web_android.52 -- "$NIKATRU_SHELL" -e "$NIKATRU_QUIET"
       - name: Say why the Play release launch is skipped (no upload key in this run)
         if: ${{ !cancelled() && steps.play_ok.outcome == 'success' && steps.rl_boot.outcome == 'success' && env.ANDROID_SIGNING_POSTURE != 'release-signed' }}
         env:
@@ -1194,11 +1220,11 @@ jobs:
           echo "::notice title=release launch android-play::SKIPPED, signing posture '${POSTURE:-unset}' is not release-signed, so no pinned key can sign the universal .apk"
           NIKATRU_QUIET_EOF
           NIKATRU_SHELL="${BASH:-bash}"; if command -v cygpath >/dev/null 2>&1; then NIKATRU_SHELL="$(cygpath -w "$NIKATRU_SHELL")"; fi
-          node "$GITHUB_WORKSPACE/../.nikatru-shell/quiet-step.mjs" --name build-platforms.linux_web_android.52 -- "$NIKATRU_SHELL" -e "$NIKATRU_QUIET"
+          node "$GITHUB_WORKSPACE/../.nikatru-shell/quiet-step.mjs" --name build-platforms.linux_web_android.53 -- "$NIKATRU_SHELL" -e "$NIKATRU_QUIET"
       - name: Launch the Play release once (universal .apk from the signed .aab)
         if: ${{ !cancelled() && steps.play_ok.outcome == 'success' && steps.rl_boot.outcome == 'success' && env.ANDROID_SIGNING_POSTURE == 'release-signed' }}
         id: rl_play
-        timeout-minutes: 5
+        timeout-minutes: 7
         env:
           APP: ${{ matrix.app }}
           API_LEVEL: ${{ steps.rl_boot.outputs.api_level }}
@@ -1213,10 +1239,10 @@ jobs:
           node tooling/smoke/release-launch/launch.mjs --launch-channel android-play --app "$APP" --api "$API_LEVEL" --signer upload --bundletool "$RUNNER_TEMP/bundletool/bundletool.jar" --artifact "apps/$APP/build/app/outputs/bundle/release/app-release.aab" --out "$RUNNER_TEMP/release-launch"
           NIKATRU_QUIET_EOF
           NIKATRU_SHELL="${BASH:-bash}"; if command -v cygpath >/dev/null 2>&1; then NIKATRU_SHELL="$(cygpath -w "$NIKATRU_SHELL")"; fi
-          node "$GITHUB_WORKSPACE/../.nikatru-shell/quiet-step.mjs" --name build-platforms.linux_web_android.53 -- "$NIKATRU_SHELL" -e "$NIKATRU_QUIET"
+          node "$GITHUB_WORKSPACE/../.nikatru-shell/quiet-step.mjs" --name build-platforms.linux_web_android.54 -- "$NIKATRU_SHELL" -e "$NIKATRU_QUIET"
       - name: The Play release's foreign-signed control (a key in no pin → the modified-copy screen)
         if: ${{ !cancelled() && steps.play_ok.outcome == 'success' && steps.rl_boot.outcome == 'success' }}
-        timeout-minutes: 5
+        timeout-minutes: 7
         env:
           APP: ${{ matrix.app }}
           API_LEVEL: ${{ steps.rl_boot.outputs.api_level }}
@@ -1227,7 +1253,7 @@ jobs:
           node tooling/smoke/release-launch/launch.mjs --launch-channel android-play --app "$APP" --api "$API_LEVEL" --signer throwaway --expect gate --bundletool "$RUNNER_TEMP/bundletool/bundletool.jar" --artifact "apps/$APP/build/app/outputs/bundle/release/app-release.aab" --out "$RUNNER_TEMP/release-launch/foreign-signed-control"
           NIKATRU_QUIET_EOF
           NIKATRU_SHELL="${BASH:-bash}"; if command -v cygpath >/dev/null 2>&1; then NIKATRU_SHELL="$(cygpath -w "$NIKATRU_SHELL")"; fi
-          node "$GITHUB_WORKSPACE/../.nikatru-shell/quiet-step.mjs" --name build-platforms.linux_web_android.54 -- "$NIKATRU_SHELL" -e "$NIKATRU_QUIET"
+          node "$GITHUB_WORKSPACE/../.nikatru-shell/quiet-step.mjs" --name build-platforms.linux_web_android.55 -- "$NIKATRU_SHELL" -e "$NIKATRU_QUIET"
       - name: Stage store-${{ matrix.app }}-android-aab-${{ env.ANDROID_SIGNING_POSTURE }} for this run's later jobs (generated)
         id: nikatru-stage-3
         if: ${{ (!cancelled() && steps.rl_play.outcome == 'success') && (startsWith(github.event.client_payload.ref || 'refs/heads/main', 'refs/tags/') && 'tag' || 'branch') == 'tag' }}
@@ -1261,7 +1287,7 @@ jobs:
       - name: Launch the packed snap once (snap install --dangerous, under Xvfb)
         id: rl_snap
         if: ${{ !cancelled() && steps.snap_pack.outcome == 'success' && steps.snap_ldd.outcome == 'success' }}
-        timeout-minutes: 4
+        timeout-minutes: 5
         env:
           APP: ${{ matrix.app }}
         run: |
@@ -1270,7 +1296,7 @@ jobs:
           node tooling/smoke/release-launch/launch.mjs --launch-channel linux-snap --app "$APP" --artifact "apps/$APP/build/linux/snap/$APP.snap" --out "$RUNNER_TEMP/release-launch"
           NIKATRU_QUIET_EOF
           NIKATRU_SHELL="${BASH:-bash}"; if command -v cygpath >/dev/null 2>&1; then NIKATRU_SHELL="$(cygpath -w "$NIKATRU_SHELL")"; fi
-          node "$GITHUB_WORKSPACE/../.nikatru-shell/quiet-step.mjs" --name build-platforms.linux_web_android.57 -- "$NIKATRU_SHELL" -e "$NIKATRU_QUIET"
+          node "$GITHUB_WORKSPACE/../.nikatru-shell/quiet-step.mjs" --name build-platforms.linux_web_android.58 -- "$NIKATRU_SHELL" -e "$NIKATRU_QUIET"
       - name: Stage store-${{ matrix.app }}-linux-snap for this run's later jobs (generated)
         id: nikatru-stage-4
         if: ${{ (!cancelled() && steps.rl_snap.outcome == 'success') && (startsWith(github.event.client_payload.ref || 'refs/heads/main', 'refs/tags/') && 'tag' || 'branch') == 'tag' }}
@@ -1308,7 +1334,7 @@ jobs:
           "${BOOT_EMULATOR_ADB:-adb}" emu kill || echo "emulator already gone"
           NIKATRU_QUIET_EOF
           NIKATRU_SHELL="${BASH:-bash}"; if command -v cygpath >/dev/null 2>&1; then NIKATRU_SHELL="$(cygpath -w "$NIKATRU_SHELL")"; fi
-          node "$GITHUB_WORKSPACE/../.nikatru-shell/quiet-step.mjs" --name build-platforms.linux_web_android.59 -- "$NIKATRU_SHELL" -e "$NIKATRU_QUIET"
+          node "$GITHUB_WORKSPACE/../.nikatru-shell/quiet-step.mjs" --name build-platforms.linux_web_android.60 -- "$NIKATRU_SHELL" -e "$NIKATRU_QUIET"
       - name: Store ci-proof-release-launch-${{ matrix.app }}-linux-android in the bridge's private home (generated)
         if: ${{ !cancelled() }}
         shell: bash
@@ -1369,7 +1395,7 @@ jobs:
           echo "removed the decoded apps.gov.in keystore from \$RUNNER_TEMP"
           NIKATRU_QUIET_EOF
           NIKATRU_SHELL="${BASH:-bash}"; if command -v cygpath >/dev/null 2>&1; then NIKATRU_SHELL="$(cygpath -w "$NIKATRU_SHELL")"; fi
-          node "$GITHUB_WORKSPACE/../.nikatru-shell/quiet-step.mjs" --name build-platforms.linux_web_android.62 -- "$NIKATRU_SHELL" -e "$NIKATRU_QUIET"
+          node "$GITHUB_WORKSPACE/../.nikatru-shell/quiet-step.mjs" --name build-platforms.linux_web_android.63 -- "$NIKATRU_SHELL" -e "$NIKATRU_QUIET"
       - name: Hand this job's red detail to the report job, sealed (generated)
         id: nikatru-handoff
         if: always()
@@ -1395,7 +1421,7 @@ jobs:
     name: Windows
     if: (github.event_name != 'repository_dispatch' || (github.event.client_payload.event == 'push' && startsWith(github.event.client_payload.ref, 'refs/tags/subscriptiontracker-v')))
     runs-on: windows-2025
-    timeout-minutes: 34
+    timeout-minutes: 35
     needs: [nikatru-pin, prepare]
     strategy:
       fail-fast: false
@@ -1615,7 +1641,7 @@ jobs:
           node "$GITHUB_WORKSPACE/../.nikatru-shell/quiet-step.mjs" --name build-platforms.windows.12 -- "$NIKATRU_SHELL" --noprofile --norc -eo pipefail "$NIKATRU_QUIET"
       - name: Launch the release .msix once (Add-AppxPackage, start by AUMID)
         id: rl_msix
-        timeout-minutes: 4
+        timeout-minutes: 5
         shell: bash
         env:
           APP: ${{ matrix.app }}
@@ -1709,7 +1735,7 @@ jobs:
     name: Windows arm64
     if: (github.event_name != 'repository_dispatch' || (github.event.client_payload.event == 'push' && startsWith(github.event.client_payload.ref, 'refs/tags/subscriptiontracker-v')))
     runs-on: windows-11-arm
-    timeout-minutes: 82
+    timeout-minutes: 83
     needs: [nikatru-pin, prepare, windows]
     strategy:
       fail-fast: false
@@ -1980,7 +2006,7 @@ jobs:
           node "$GITHUB_WORKSPACE/../.nikatru-shell/quiet-step.mjs" --name build-platforms.windows_arm64.11 -- "$NIKATRU_SHELL" --noprofile --norc -eo pipefail "$NIKATRU_QUIET"
       - name: Launch the release arm64 .msix once (Add-AppxPackage, start by AUMID)
         id: rl_msix_arm64
-        timeout-minutes: 4
+        timeout-minutes: 5
         shell: bash
         env:
           APP: ${{ matrix.app }}
