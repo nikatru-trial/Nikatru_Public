@@ -168,9 +168,9 @@ shell/.github/workflows/submit-appstore.yml
 shell/.github/workflows/submit-play.yml
 fb501694b7b0f8b92232a581858ee1b5c30f4cbb9eeb42dfb0bdeb7fb2be0194
 shell/.github/workflows/submit-snap.yml
-722cce30aab0a14a8f2352f30431ce1426b39899a9032185b161af5f54093f2b
+f61e8d1c6fa9de219c217706c361d0e940efca28769774a35410e218c79a52e5
 shell/.github/workflows/submit-windows-store.yml
-bd688946fc8c47d464a4a8bf1b5875d923407e0a64614c9735daf9b7da4e89a6
+4848f620b1d35f72ef3a827c90afe91aaf8b2cd5cec5a232f354f1dcb3141ff1
 shell/.github/workflows/symbolication-proof.yml
 7713f827925cb1f5cf44ef7cd974e654d864b93faa140c5dee105e6da2fee41b
 shell/.github/workflows/template-verifier-windows.yml
