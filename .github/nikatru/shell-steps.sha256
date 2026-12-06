@@ -137,6 +137,8 @@ shell/.github/workflows/org-move-duty.yml
 cd15d959117d47521d9a799d60a99c2f002e402a4b3f5d8428598fc2390a1151
 shell/.github/workflows/owner-page-watch.yml
 6354e3b4a487857b9b20fa0e5fbf41a86630ffea254ea609990a8d65af91a1a9
+shell/.github/workflows/play-sitting-record.yml
+1566bacb969b5ee44a19c1a2bfe464bb4a6b1edcc737b0a489cd14fc3468541a
 shell/.github/workflows/pr-recheck.yml
 dad88aeb640880d94bba0ccc2634936888fea628dc6378fc7138a2bfe29b838a
 shell/.github/workflows/regen-gradle-verify.yml
@@ -186,4 +188,4 @@ shell/.github/workflows/update-goldens.yml
 shell/.github/workflows/web-preview.yml
 a43c5ac45eb4fe08b2bdaaa7dfc14c12828e7cbdc37b473567d87bd2c61fcbda
 shell/README.md
-c0921b147cab7a3331e8f5a1e66292439976d05877b5fb1427d8be0ba5b80617
+ad34a35812fa3a0ec53147d95f4a0cc776ec8963b78ce4dc183ac8137d54d158

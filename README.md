@@ -59,7 +59,7 @@ verdict back to that repository. It is generated: a pull request here is not how
   `BRIDGE_ARTIFACT_SECRET` (signs a private artifact upload; held only by the private-artifact
   steps), plus what each workflow reads.
 
-## Workflows (65)
+## Workflows (66)
 
 - `apple-expiry-write.yml`
 - `artifact-drill.yml`
@@ -102,6 +102,7 @@ verdict back to that repository. It is generated: a pull request here is not how
 - `ops-watch.yml` — reports `ops-watch`
 - `org-move-duty.yml`
 - `owner-page-watch.yml`
+- `play-sitting-record.yml`
 - `pr-recheck.yml`
 - `regen-gradle-verify.yml`
 - `rehearsal.yml`
