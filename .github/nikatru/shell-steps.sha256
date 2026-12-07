@@ -98,7 +98,7 @@ shell/.github/workflows/guards-only.yml
 shell/.github/workflows/kill-switch.yml
 1de4d8fd1af46cb24c365aa6edad54ca843fc8fba5bdb3093fcd7024d73b41e6
 shell/.github/workflows/lane-apps.yml
-3452142a42c08814f0fc534e43cfe8d720ea8cea73d4b76f7eac5ba7cb46c1ab
+d0be111491f99b7ef2f807659b515010dadc733ae36d15d03368825d9ea0c4bd
 shell/.github/workflows/lane-build.yml
 e4e1833fd9116ebc75099d85efa0c29d399ec3ccf4cbd2381bcdc322d0c222ad
 shell/.github/workflows/lane-guards.yml
