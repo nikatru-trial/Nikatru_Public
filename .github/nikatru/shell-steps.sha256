@@ -92,7 +92,7 @@ dfc736ff59f97e3ce0f6a960245c025c75bf2ed3499ab6ba362b0a4b1bb22376
 shell/.github/workflows/extensions-ci.yml
 472c7b4bb346a15801eaabf05825e5836cdea04d20a2009a67368b8b1dcba721
 shell/.github/workflows/extensions.yml
-e06ef2317536099639592b9ce837e3eec5137b418cfa811554cbbc1f6d34484b
+a566f519abbed9128552af6794d0fae455c612ae31fe520b78158dfd2f5a53e4
 shell/.github/workflows/guards-only.yml
 53395da05f45ec1e2cfd3e33c2490fa9d395bdb08ee1cbb890e1ef0f3981f82c
 shell/.github/workflows/kill-switch.yml

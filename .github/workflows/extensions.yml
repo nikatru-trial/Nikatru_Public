@@ -2275,6 +2275,8 @@ jobs:
         with:
           repository: ${{ env.NIKATRU_PRIVATE_REPO }}
           ref: ${{ needs.nikatru-pin.outputs.sha || 'nikatru-pin-did-not-succeed..' }}
+          fetch-depth: 0
+          filter: "blob:none"
           ssh-key: ${{ secrets.PRIVATE_DEPLOY_KEY }}
           persist-credentials: false
       - name: Name the private commit (generated)
@@ -2455,6 +2457,10 @@ jobs:
         env:
           TOOL: ${{ steps.tag.outputs.id }}
         run: node tooling/ci/assert-extension-name-clearance.mjs --tool "$TOOL" --for-submission=amo
+      - name: Firefox (AMO) — the listing graphics are present and the screenshot set shows this commit
+        env:
+          TOOL: ${{ steps.tag.outputs.id }}
+        run: node --single-threaded tooling/ci/assert-listing-assets.mjs --for-submission=amo --tool "$TOOL"
       - name: Firefox (AMO) — credentials present, or the owner step
         id: amo_arming
         if: inputs.confirm == 'SUBMIT-TO-FIREFOX-AMO'
@@ -2547,6 +2553,10 @@ jobs:
         env:
           TOOL: ${{ steps.tag.outputs.id }}
         run: node tooling/ci/assert-extension-name-clearance.mjs --tool "$TOOL" --for-submission=chrome-webstore
+      - name: Chrome Web Store — the listing graphics are present and the screenshot set shows this commit
+        env:
+          TOOL: ${{ steps.tag.outputs.id }}
+        run: node --single-threaded tooling/ci/assert-listing-assets.mjs --for-submission=chrome-webstore --tool "$TOOL"
       - name: Chrome Web Store — credentials present, or the owner step
         if: inputs.confirm == 'SUBMIT-TO-CHROME-WEB-STORE'
         env:
@@ -2608,6 +2618,10 @@ jobs:
         env:
           TOOL: ${{ steps.tag.outputs.id }}
         run: node tooling/ci/assert-extension-name-clearance.mjs --tool "$TOOL" --for-submission=edge-addons
+      - name: Edge Add-ons — the listing graphics are present and the screenshot set shows this commit
+        env:
+          TOOL: ${{ steps.tag.outputs.id }}
+        run: node --single-threaded tooling/ci/assert-listing-assets.mjs --for-submission=edge-addons --tool "$TOOL"
       - name: Edge Add-ons — credentials present, or the owner step
         if: inputs.confirm == 'SUBMIT-TO-EDGE-ADDONS'
         env:
