@@ -1068,7 +1068,7 @@ jobs:
       id-token: write
     strategy:
       fail-fast: false
-      max-parallel: 35
+      max-parallel: 34
       matrix:
         cell: ${{ fromJSON(needs.plan.outputs.demo) }}
     steps:
@@ -1507,7 +1507,7 @@ jobs:
       actions: read
     strategy:
       fail-fast: false
-      max-parallel: 35
+      max-parallel: 34
       matrix:
         cell: ${{ fromJSON(needs.plan.outputs.demo) }}
     steps:
@@ -1852,7 +1852,7 @@ jobs:
       id-token: write
     strategy:
       fail-fast: false
-      max-parallel: 12
+      max-parallel: 13
       matrix:
         cell: ${{ fromJSON(needs.plan.outputs.public) }}
     steps:
