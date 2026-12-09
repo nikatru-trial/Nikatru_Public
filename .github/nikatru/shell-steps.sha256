@@ -180,7 +180,7 @@ shell/.github/workflows/template-verifier-windows.yml
 shell/.github/workflows/time-travel.yml
 1f85ad87534df3b87402ccde40d976c56661ef279bd6ab092eb730fd223b40f4
 shell/.github/workflows/translations-wave.yml
-7ba05dd4bd9e000dc8dbf755a55f2644a3ed3f772c54504686e67d4ae9ca8775
+58e58a3674c409ba106cdd83a0532a00f8d64ba735afde15c63c9130ce712510
 shell/.github/workflows/trufflehog.yml
 af5b34a22c41680cea87f804b0164340abb9fd7b5d23ed40dde2b93bc4b95f42
 shell/.github/workflows/update-goldens.yml

@@ -1000,7 +1000,7 @@ jobs:
           node "$GITHUB_WORKSPACE/../.nikatru-shell/quiet-step.mjs" --name translations-wave.import.5 --public -- "$NIKATRU_SHELL" -e "$NIKATRU_QUIET"
       - name: Propose the translations train into main (pull request)
         if: ${{ steps.import.outputs.count != '0' && needs.plan.outputs.dry_run != 'true' }}
-        timeout-minutes: 5
+        timeout-minutes: 20
         env:
           NIKATRU_PROPOSE_PATH_LINES: ${{ steps.import.outputs.paths }}
           NIKATRU_PROPOSE_BRANCH: train/translations-${{ github.run_id }}
