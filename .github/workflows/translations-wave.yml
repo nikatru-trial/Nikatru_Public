@@ -1038,6 +1038,19 @@ jobs:
           NIKATRU_QUIET_EOF
           NIKATRU_SHELL="${BASH:-bash}"; if command -v cygpath >/dev/null 2>&1; then NIKATRU_SHELL="$(cygpath -w "$NIKATRU_SHELL")"; fi
           node "$GITHUB_WORKSPACE/../.nikatru-shell/quiet-step.mjs" --name translations-wave.import.7 -- "$NIKATRU_SHELL" -e "$NIKATRU_QUIET"
+      - name: Fail on planned units the import dropped
+        if: ${{ !cancelled() && needs.plan.outputs.dry_run != 'true' && steps.import.outputs.dropped != '' && steps.import.outputs.dropped != '0' }}
+        timeout-minutes: 1
+        env:
+          WAVE_DROPPED: ${{ steps.import.outputs.dropped }}
+        run: |
+          NIKATRU_QUIET="$(mktemp "${RUNNER_TEMP:-/tmp}/nikatru-step.XXXXXX")"
+          cat > "$NIKATRU_QUIET" <<'NIKATRU_QUIET_EOF'
+          echo "::error title=translations-wave import::$WAVE_DROPPED planned unit(s) were dropped (not delivered); the import step's summary names each unit, locale and rule"
+          exit 1
+          NIKATRU_QUIET_EOF
+          NIKATRU_SHELL="${BASH:-bash}"; if command -v cygpath >/dev/null 2>&1; then NIKATRU_SHELL="$(cygpath -w "$NIKATRU_SHELL")"; fi
+          node "$GITHUB_WORKSPACE/../.nikatru-shell/quiet-step.mjs" --name translations-wave.import.8 -- "$NIKATRU_SHELL" -e "$NIKATRU_QUIET"
       - name: Store this job's red detail in the bridge's private home (generated)
         if: always()
         continue-on-error: true
