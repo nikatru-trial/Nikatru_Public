@@ -5,7 +5,7 @@ env:
 
 name: Translations wave
 
-run-name: "${{ (github.event.schedule || github.event.inputs.worker_slot) && '[slot] ' || '[hand] ' }}Translations wave${{ inputs.families && format(' · families {0}', inputs.families) || '' }}${{ inputs.keys && format(' · keys {0}', inputs.keys) || '' }}${{ inputs.max_units && inputs.max_units != '0' && format(' · max {0} units', inputs.max_units) || '' }}${{ inputs.accounts && format(' · accounts {0}', inputs.accounts) || '' }}${{ inputs.force && ' · forced' || '' }}${{ inputs.dry_run && ' · dry run' || '' }}${{ inputs.import_run && format(' · import run {0}', inputs.import_run) || '' }}"
+run-name: "${{ (github.event.schedule || github.event.inputs.worker_slot) && '[slot] ' || '[hand] ' }}Translations wave${{ inputs.families && format(' · families {0}', inputs.families) || '' }}${{ inputs.keys && format(' · keys {0}', inputs.keys) || '' }}${{ inputs.max_units && inputs.max_units != '0' && format(' · max {0} units', inputs.max_units) || '' }}${{ inputs.accounts && format(' · accounts {0}', inputs.accounts) || '' }}${{ inputs.force && ' · forced' || '' }}${{ inputs.dry_run && ' · dry run' || '' }}${{ inputs.import_run && format(' · import run {0}', inputs.import_run) || '' }}${{ inputs.delivered_ref && format(' · delivered {0}', inputs.delivered_ref) || '' }}${{ inputs.qa_feedback_run && format(' · QA feedback from {0}', inputs.qa_feedback_run) || '' }}"
 
 on:
   workflow_dispatch:
@@ -38,6 +38,14 @@ on:
         default: false
       import_run:
         description: 'Import-only: the run id of a finished run of THIS workflow whose QA hand-offs to import at the current sha (no translate, no QA). Empty = a normal wave.'
+        required: false
+        default: ''
+      delivered_ref:
+        description: 'Retry: the unmerged train branch an earlier wave delivered into (train/<name> or wip/train-<name>). A unit whose accepted translation there is current with main''s English is NOT planned or exported again ("delivered on <ref>: N units skipped"); a unit it lacks, or whose English moved since, still is. Any other ref name is refused. Empty = plan everything owed.'
+        required: false
+        default: ''
+      qa_feedback_run:
+        description: 'Retry: the run id of a finished run of THIS workflow whose import refused units on qa-verdict. Each such unit that is still owed is translated again with the reviewer''s reason in its ask ("fix exactly this, change nothing else"); QA judges the new answer as always. Empty = no feedback.'
         required: false
         default: ''
 
@@ -164,12 +172,14 @@ jobs:
       qa_model: ${{ steps.plan.outputs.qa_model }}
       max_parallel: ${{ steps.plan.outputs.max_parallel }}
       import_run: ${{ steps.plan.outputs.import_run }}
+      delivered_ref: ${{ steps.plan.outputs.delivered_ref }}
     steps:
       - name: Check out the private tree (generated)
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: ${{ env.NIKATRU_PRIVATE_REPO }}
           ref: ${{ needs.nikatru-pin.outputs.sha || 'nikatru-pin-did-not-succeed..' }}
+          fetch-depth: ${{ inputs.delivered_ref != '' && '0' || '1' }}
           ssh-key: ${{ secrets.PRIVATE_DEPLOY_KEY }}
           persist-credentials: false
         timeout-minutes: 5
@@ -268,6 +278,8 @@ jobs:
           WAVE_FORCE: ${{ inputs.force }}
           WAVE_DRY_RUN: ${{ inputs.dry_run }}
           WAVE_IMPORT_RUN: ${{ inputs.import_run }}
+          WAVE_DELIVERED_REF: ${{ inputs.delivered_ref }}
+          WAVE_QA_FEEDBACK_RUN: ${{ inputs.qa_feedback_run }}
           GH_TOKEN: ${{ github.token }}
         run: |
           NIKATRU_QUIET="$(mktemp "${RUNNER_TEMP:-/tmp}/nikatru-step.XXXXXX")"
@@ -531,11 +543,14 @@ jobs:
           WAVE_PART: ${{ matrix.part }}
           WAVE_PARTS: ${{ matrix.parts }}
           WAVE_LIMIT: ${{ matrix.limit }}
+          WAVE_DELIVERED_REF: ${{ needs.plan.outputs.delivered_ref }}
+          WAVE_SKIP: ${{ matrix.skip }}
+          WAVE_FEEDBACK: ${{ matrix.feedback }}
         run: |
           NIKATRU_QUIET="$(mktemp "${RUNNER_TEMP:-/tmp}/nikatru-step.XXXXXX")"
           cat > "$NIKATRU_QUIET" <<'NIKATRU_QUIET_EOF'
           node tooling/i18n/translate.mjs --export "$RUNNER_TEMP/export" $(printf -- '--locale %s ' $WAVE_LOCALES) --keys "$WAVE_KEYS"
-          node tooling/i18n/wave/packets.mjs select --export "$RUNNER_TEMP/export" --out "$RUNNER_TEMP/wave" --locales "$WAVE_LOCALES" --part "$WAVE_PART" --parts "$WAVE_PARTS" --limit "$WAVE_LIMIT"
+          node tooling/i18n/wave/packets.mjs select --export "$RUNNER_TEMP/export" --out "$RUNNER_TEMP/wave" --locales "$WAVE_LOCALES" --part "$WAVE_PART" --parts "$WAVE_PARTS" --limit "$WAVE_LIMIT" --delivered-ref "$WAVE_DELIVERED_REF" --skip "$WAVE_SKIP" --feedback "$WAVE_FEEDBACK"
           NIKATRU_QUIET_EOF
           NIKATRU_SHELL="${BASH:-bash}"; if command -v cygpath >/dev/null 2>&1; then NIKATRU_SHELL="$(cygpath -w "$NIKATRU_SHELL")"; fi
           node "$GITHUB_WORKSPACE/../.nikatru-shell/quiet-step.mjs" --name translations-wave.translate.3 -- "$NIKATRU_SHELL" -e "$NIKATRU_QUIET"
