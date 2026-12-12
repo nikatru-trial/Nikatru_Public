@@ -847,6 +847,9 @@ jobs:
             exit 1
           fi
           if ! convert -list format 2>/dev/null | awk '/^ *WEBP/ { hit = 1 } END { exit !hit }'; then
+            # why the rm: nothing here installs from the runner's packages.microsoft.com source, and a fault there fails the
+            # update; the same drop as ci-install-cache.mjs UNUSED_APT_SOURCES (assert-cached-installs refuses an update without it).
+            sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/microsoft-prod.sources
             sudo apt-get update -qq
             sudo apt-get install -y -qq "imagemagick=${IMAGEMAGICK_VERSION}" "libmagickcore-6.q16-7-extra=${IMAGEMAGICK_VERSION}"
           fi
@@ -1232,7 +1235,7 @@ jobs:
             fi
             bound="$(awk -v m="${ATTEMPT_MINUTES:-4}" 'BEGIN { print int(m * 120) + 1 }')"
             echo "::warning title=Install uncached::this checkout has no tooling/ops/ci-install-cache.mjs (it predates #981): $* runs uncached, bounded at ${bound} s"
-            if [ "$1" = sudo ]; then timeout -k 15 "$bound" sudo apt-get update; fi
+            if [ "$1" = sudo ]; then sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/microsoft-prod.sources; timeout -k 15 "$bound" sudo apt-get update; fi
             timeout -k 15 "$bound" "$@"
           }
           cached_install \
@@ -2701,7 +2704,7 @@ jobs:
             fi
             bound="$(awk -v m="${ATTEMPT_MINUTES:-4}" 'BEGIN { print int(m * 120) + 1 }')"
             echo "::warning title=Install uncached::this checkout has no tooling/ops/ci-install-cache.mjs (it predates #981): $* runs uncached, bounded at ${bound} s"
-            if [ "$1" = sudo ]; then timeout -k 15 "$bound" sudo apt-get update; fi
+            if [ "$1" = sudo ]; then sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/microsoft-prod.sources; timeout -k 15 "$bound" sudo apt-get update; fi
             timeout -k 15 "$bound" "$@"
           }
           cached_install \

@@ -428,7 +428,7 @@ jobs:
             fi
             bound="$(awk -v m="${ATTEMPT_MINUTES:-4}" 'BEGIN { print int(m * 120) + 1 }')"
             echo "::warning title=Install uncached::this checkout has no tooling/ops/ci-install-cache.mjs (it predates #981): $* runs uncached, bounded at ${bound} s"
-            if [ "$1" = sudo ]; then timeout -k 15 "$bound" sudo apt-get update; fi
+            if [ "$1" = sudo ]; then sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/microsoft-prod.sources; timeout -k 15 "$bound" sudo apt-get update; fi
             timeout -k 15 "$bound" "$@"
           }
           # shellcheck disable=SC2086
@@ -1132,7 +1132,7 @@ jobs:
             fi
             bound="$(awk -v m="${ATTEMPT_MINUTES:-4}" 'BEGIN { print int(m * 120) + 1 }')"
             echo "::warning title=Install uncached::this checkout has no tooling/ops/ci-install-cache.mjs (it predates #981): $* runs uncached, bounded at ${bound} s"
-            if [ "$1" = sudo ]; then timeout -k 15 "$bound" sudo apt-get update; fi
+            if [ "$1" = sudo ]; then sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/microsoft-prod.sources; timeout -k 15 "$bound" sudo apt-get update; fi
             timeout -k 15 "$bound" "$@"
           }
           # shellcheck disable=SC2086
