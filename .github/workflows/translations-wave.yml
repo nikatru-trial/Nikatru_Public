@@ -45,7 +45,7 @@ on:
         required: false
         default: ''
       qa_feedback_run:
-        description: 'Retry: the run id of a finished run of THIS workflow whose import refused units on qa-verdict. Each such unit that is still owed is translated again with the reviewer''s reason in its ask ("fix exactly this, change nothing else"); QA judges the new answer as always. Empty = no feedback.'
+        description: 'Retry: the run id of a finished run of THIS workflow whose import refused units on qa-verdict, or a comma/space list of such run ids (at most 6). Each such unit that is still owed is translated again with the reviewer''s reasons in its ask: one run = its reason ("fix exactly this, change nothing else"); a list = EVERY reason any listed run gave that unit, oldest first, repeats once, each labelled with its run ("fix all of these"). QA judges the new answer as always. Empty = no feedback.'
         required: false
         default: ''
 
